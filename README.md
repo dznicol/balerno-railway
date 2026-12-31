@@ -9,57 +9,59 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
 
 ## What is real and what is invented
 
-- **Real:** the ground (modern elevation data), and everything traced from the Ordnance Survey 25-inch maps of
-  c.1892–1905: the railway alignment, stations, tunnel, bridges, river, Union Canal and main line, mill sites,
-  field boundaries, woodland and about 14,000 building footprints.
-- **Invented:** building heights, roofs and colours, the rolling stock details, the timetable and camera work.
-  Some map features are misread by the automatic tracing (a few labels and slope hachures come through as
-  buildings), and a few levels (for example the river beside Balerno station) are estimates.
+- **From the maps.** The Ordnance Survey 25-inch sheets of c.1892-1905, read at 0.33 m a pixel: the railway's exact line
+  (snapped to the printed rails), stations, the 150-yard tunnel, bridges, sidings and yards, the Water of Leith and its
+  weirs, the Union Canal, about 2,100 building outlines near the line, field boundaries, roads, woods and trees. The rail
+  level comes from the spot heights and benchmarks printed beside the line, and modern elevation data is corrected to them.
+- **From written history and photographs.** The engine is a McIntosh 104 class 'Balerno tank' (1899, 4 ft 6 in wheels), its
+  details taken from photographs of the preserved sister type No. 419; six four-wheeled carriages; the timber stations;
+  Currie's passing loop and footbridge; Princes Street's seven platforms.
+- **Invented.** Building heights, materials and colours, roof shapes, tree species, crops, people, the timetable and the
+  camera work. Farther than about 450 m from the line buildings are plain blocks, and east of the map sheet the Old and New
+  Towns are filled in by rule. The automatic reading of the maps makes some mistakes.
 
 ## View it
 
 ```sh
+npm install
 npm run serve          # then open http://localhost:8765
 ```
 
-Any static web server works; the page loads three.js from the jsDelivr CDN.
+It needs a good graphics card; the page downloads about 70 MB.
 
-## Render the film to video
+## Render the film
 
-Needs Node 18+, ffmpeg on the PATH and a decent GPU (an Apple-silicon Mac is ideal).
+Needs Node 18+, ffmpeg and a strong GPU (it was made on an M4 Pro).
 
 ```sh
-npm install
-npx playwright install chromium
-npm run render -- --fps 30 --width 1920 --height 1080 --out balerno.mp4
+npm install && npx playwright install chromium
+tools/film.sh                                            # the whole film in 4K, about 1 h 45 min on an M4 Pro
+node tools/render.js --from 500 --to 520 --scale 1       # a 1080p excerpt
 ```
 
-`tools/render.js` serves this folder, opens `index.html?render` (no controls, captions kept), steps the film one
-frame at a time, pipes the frames to ffmpeg (H.264), renders the synthesised soundtrack offline and muxes it in.
-Use `--from` / `--to` (seconds) to render a section, and `--headed` to watch it. The film is about 13 minutes.
+Each frame averages eight renders spread over half the frame time, which gives smooth edges and natural motion blur.
 
 ## Rebuild the data
 
-The scripts in `pipeline/` produce everything in `data/`. They need Python 3 with numpy, scipy, scikit-image and
-Pillow. Run from `pipeline/`:
+Python 3 with numpy, scipy, scikit-image, scikit-learn, opencv-python-headless, shapely, triangle and Pillow. From `pipeline/`:
 
 ```sh
-./fetch_terrain.sh && python3 stitch.py                         # terrain tiles -> dem_full.npy
-(cd nls && ./fetch_tiles.sh && python3 mos.py)                  # OS 25-inch tiles -> mosaic.png
-(cd nls && python3 river_map.py && python3 canal_map.py \
-        && python3 bldmap.py && python3 fields.py)              # river, canal, buildings, fields, woods
-python3 prep.py                                                 # alignment, profile, bridges, terrain carving
-python3 export.py                                               # data/height.png, albedo.jpg, scene.json, ...
+./fetch_terrain.sh && python3 stitch.py
+cd nls && ./fetch_tiles.sh && python3 mos.py && mkdir -p z18 && python3 tiles18.py | xargs -P 16 -L1 curl -s -f
+python3 river_map.py && python3 canal_map.py && python3 snap.py && python3 bldmap.py && cd ..
+python3 prep.py                                          # alignment, levels, terrain
+cd nls && python3 train_b.py && python3 buildings_map.py && python3 fields.py && cd ..
+python3 mesh_b.py && python3 export.py                   # writes data/
 ```
 
-The railway alignment itself is the hand-traced polyline in `pipeline/nls/trace.py` (OS map pixel coordinates).
-`nls/crop.py` and `nls/chk.py` draw it over the map for checking.
+The hand-read line, levels, weirs, yards and roads are in `pipeline/nls/trace.py`; `nls/ov.py` draws the result over the map.
 
 ## Credits
 
-- Historic maps: Ordnance Survey 25-inch, Scotland, c.1892–1905. Reproduced with the permission of the
-  [National Library of Scotland](https://maps.nls.uk/). The maps were used as a reference to trace geometry;
-  no map images are included in this repository.
-- Terrain: [Mapzen / AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (terrarium encoding),
-  which combine several sources including SRTM.
-- Built with [three.js](https://threejs.org/).
+- Map images reproduced with the permission of the [National Library of Scotland](https://maps.nls.uk/) (CC-BY). No map
+  images are included here.
+- Terrain: [Mapzen / AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
+- Stone, slate, ground and sky photographs: [Poly Haven](https://polyhaven.com/) (CC0). Trees grown with
+  [EZ-Tree](https://github.com/dgreenheck/ez-tree) (MIT). Built with [three.js](https://threejs.org/).
+- History: Wikipedia's articles on the [Balerno line](https://en.wikipedia.org/wiki/Balerno_line), its stations, and the
+  [Caledonian 0-4-4 tanks](https://en.wikipedia.org/wiki/Caledonian_Railway_0-4-4T).
