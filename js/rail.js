@@ -329,7 +329,7 @@ export function buildRailway(scene, D, path, renderer) {
   // ---- Princes Street terminus
   const tf = ENDS;
   const lanes = [[-18.4, 8.4], [-4.4, 5.6], [9.6, 8.4], [24.6, 7.6]];
-  lanes.forEach(([c, w], k) => { people(tf - 200, tf - 5, c, 34, 200 + k * 9); });
+  lanes.forEach(([c, w], k) => { people(tf - 200, tf - 5, k === 1 ? c - 1.9 : c, k === 1 ? 18 : 34, 200 + k * 9); });
   lanes.forEach(([c, w]) => {
     const prof = [[c - w / 2, -1], [c - w / 2, 0.95], [c + w / 2, 0.95], [c + w / 2, -1]];
     add(sweep(path, tf - 212, tf + 3, 2, prof), platM);

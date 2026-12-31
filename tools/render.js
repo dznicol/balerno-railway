@@ -1,68 +1,54 @@
-// Frame-by-frame film render of the Balerno branch fly-over.
-//   node tools/render.js [--fps 30] [--width 1920] [--height 1080] [--out balerno.mp4] [--from 0] [--to END] [--headed]
-// Needs: Node 18+, Playwright (npm i playwright; npx playwright install chromium), ffmpeg on PATH.
-// Serves this folder locally, opens index.html?render, steps the film one frame at a time, pipes JPEG frames
-// to ffmpeg, renders the synthesised soundtrack offline and muxes it in.
-const { chromium } = require('playwright');
-const http = require('http'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
-
-const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const FPS = +arg('fps', 30), W = +arg('width', 1920), H = +arg('height', 1080);
-const OUT = path.resolve(arg('out', 'balerno.mp4')), HEADED = process.argv.includes('--headed');
-const ROOT = path.resolve(__dirname, '..');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css' };
-
+// Frame-by-frame film render.
+//   node tools/render.js [--fps 30] [--scale 2] [--sub 8] [--out balerno.mp4] [--from 0] [--to END] [--audio-only] [--no-audio]
+// The page is 1920x1080 times --scale (2 = 4K). Each frame is the average of --sub renders spread over half the frame
+// time, which gives anti-aliasing and motion blur together. Frames go to ffmpeg over a local socket as 4:2:0; the soundtrack is
+// synthesised for the whole film in a separate pass and added at the end. Needs Node 18+, `npm install`,
+// `npx playwright install chromium` and ffmpeg.
+const { chromium } = require('playwright'), { WebSocketServer } = require('ws'), http = require('http'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; }, has = k => process.argv.includes('--' + k);
+const FPS = +arg('fps', 30), SCALE = +arg('scale', 2), SUB = +arg('sub', 8), OUT = path.resolve(arg('out', 'balerno.mp4')), ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+let ff = null, waiting = null;
 const server = http.createServer((req, res) => {
   const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html');
   if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' });
-  fs.createReadStream(p).pipe(res);
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(res);
 });
-
+let bytes = 0; new WebSocketServer({ server, maxPayload: 1 << 28, perMessageDeflate: false }).on('connection', c => c.on('message', m => { bytes += m.length; if (ff.stdin.write(m)) c.send('k'); else ff.stdin.once('drain', () => c.send('k')); }));
+const run = (a) => new Promise((ok, no) => spawn('ffmpeg', ['-y', '-loglevel', 'error', ...a], { stdio: 'inherit' }).on('close', c => c ? no(new Error('ffmpeg ' + c)) : ok()));
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const url = `http://127.0.0.1:${server.address().port}/index.html?render`;
-  const browser = await chromium.launch({ headless: !HEADED, args: process.platform === 'darwin' ? ['--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--use-angle=metal'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-  page.on('pageerror', e => console.error('page error:', e.message));
-  // serve three.js from node_modules when installed (offline / faster); otherwise the page uses the CDN
-  const THREE_DIR = process.env.THREE_DIR || path.join(ROOT, 'node_modules', 'three');
-  if (fs.existsSync(THREE_DIR)) await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', r => {
-    const f = path.join(THREE_DIR, r.request().url().replace('https://cdn.jsdelivr.net/npm/three@0.160.0/', ''));
-    fs.existsSync(f) ? r.fulfill({ path: f, contentType: 'application/javascript' }) : r.continue();
-  });
-  await page.route('https://fonts.googleapis.com/**', r => process.env.NO_FONTS ? r.fulfill({ body: '', contentType: 'text/css' }) : r.continue());
-  console.log('loading', url);
-  await page.goto(url);
-  await page.waitForFunction(() => window.__render, null, { timeout: 300000 });
-  const gl = await page.evaluate(() => { const g = document.querySelector('canvas').getContext('webgl2'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; });
-  console.log('GPU:', gl);
-  const END = await page.evaluate(() => window.__render.END);
-  const from = +arg('from', 0), to = Math.min(END, +arg('to', END));
-  const f0 = Math.round(from * FPS), f1 = Math.round(to * FPS);
-  const tmpV = OUT.replace(/\.mp4$/, '') + '.video.mp4', tmpA = OUT.replace(/\.mp4$/, '') + '.wav';
-  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmpV], { stdio: ['pipe', 'inherit', 'inherit'] });
-  // warm-up: settle terrain LOD, trees and smoke before the first frame
-  for (let k = 0; k < 20; k++) await page.evaluate(([i, fps]) => window.__render.frame(i, fps), [f0, FPS]);
-  const t0 = Date.now();
-  for (let i = f0; i <= f1; i++) {
-    await page.evaluate(([i, fps]) => window.__render.frame(i, fps), [i, FPS]);
-    const jpg = await page.screenshot({ type: 'jpeg', quality: 93 });
-    if (!ff.stdin.write(jpg)) await new Promise(r => ff.stdin.once('drain', r));
-    if ((i - f0) % 150 === 0) {
-      const done = i - f0 + 1, rate = done / ((Date.now() - t0) / 1000), left = (f1 - i) / rate;
-      console.log(`frame ${i}/${f1}  ${rate.toFixed(1)} fps  ~${Math.round(left / 60)} min left`);
+  const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-gpu-rasterization', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])] });
+  const open = async (scale) => {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } }); page.on('pageerror', e => console.error('page error:', e.message)); page.on('crash', () => { console.error('PAGE CRASHED'); process.exit(2); });
+    const TD = path.join(ROOT, 'node_modules', 'three'); if (fs.existsSync(TD)) await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', r => r.fulfill({ path: path.join(TD, r.request().url().split('three@0.160.0/')[1]), contentType: 'application/javascript' }));
+    await page.goto(`http://127.0.0.1:${server.address().port}/index.html?render&scale=${scale}&sub=${SUB}`); await page.waitForFunction(() => window.__render, null, { timeout: 180000 }); return page;
+  };
+  const base = OUT.replace(/\.mp4$/, ''), V = base + '.video.mp4', A = base + '.wav'; let from = 0, to = 0;
+  if (!has('audio-only')) {
+    const page = await open(SCALE), { W, H, END, gpu } = await page.evaluate(() => { const g = document.querySelector('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); return { W: __render.W, H: __render.H, END: __render.END, gpu: e && g.getParameter(e.UNMASKED_RENDERER_WEBGL) }; });
+    from = +arg('from', 0); to = Math.min(END, +arg('to', END)); const f0 = Math.round(from * FPS), f1 = Math.round(to * FPS) - 1;
+    console.log(`GPU ${gpu}; ${W}x${H}, ${SUB} exposures a frame, frames ${f0}-${f1}`);
+    ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-s', `${W}x${H}`, '-framerate', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', arg('preset', 'medium'), '-crf', arg('crf', '17'), '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-g', String(FPS), '-movflags', '+faststart', V], { stdio: ['pipe', 'inherit', 'inherit'] });
+    ff.on('close', c => { if (waiting) waiting(c); else if (c) { console.error('ffmpeg stopped early', c); process.exit(3); } });
+    // run the world for 16 s before the first frame so smoke and camera are already in motion
+    if (f0 > 0) await page.evaluate(([a, fps]) => { for (let i = Math.max(0, a - 16 * fps); i < a; i++) __render.sim(i, fps); }, [f0, FPS]);
+    await page.evaluate(u => __render.open(u), `ws://127.0.0.1:${server.address().port}`);
+    const t0 = Date.now(); let last = t0;
+    for (let i = f0; i <= f1; i += 10) {
+      await page.evaluate(async ([a, b, fps]) => { for (let i = a; i <= b; i++) { __render.frame(i, fps); await __render.send(); } }, [i, Math.min(f1, i + 9), FPS]);
+      if (Date.now() - last > 20000 || i + 9 >= f1) { last = Date.now(); const n = Math.min(f1, i + 9) - f0 + 1, r = n / ((last - t0) / 1000); console.log(`progress ${(100 * n / (f1 - f0 + 1)).toFixed(1)}%  frame ${i + 9}/${f1}  ${r.toFixed(2)} fps  ${Math.round((f1 - f0 + 1 - n) / r / 60)} min left`); }
     }
+    const want = (f1 - f0 + 1) * W * H * 1.5; while (bytes < want) await new Promise(r => setTimeout(r, 50));
+    ff.stdin.end(); const c = await new Promise(r => { waiting = r; if (ff.exitCode !== null) r(ff.exitCode); }); if (c) throw new Error('video encode failed'); await page.close();
   }
-  ff.stdin.end(); await new Promise(r => ff.on('close', r));
-  console.log('rendering soundtrack…');
-  const n = await page.evaluate(() => window.__render.audio());
-  const parts = []; for (let k = 0; k < n; k++) parts.push(Buffer.from(await page.evaluate(k => window.__wav[k], k), 'base64'));
-  fs.writeFileSync(tmpA, Buffer.concat(parts));
+  if (!has('no-audio')) {
+    const page = await open(0.1); console.log('soundtrack…');
+    const END = await page.evaluate(() => __render.END); if (!to) to = END;
+    for (let i = 0; i <= END * 30; i += 900) await page.evaluate(([a, b]) => { for (let i = a; i < b; i++) __render.sim(i, 30); }, [i, Math.min(END * 30, i + 900)]);
+    const n = await page.evaluate(() => __render.audio()), parts = []; for (let k = 0; k < n; k++) parts.push(Buffer.from(await page.evaluate(k => __wav[k], k), 'base64')); fs.writeFileSync(A, Buffer.concat(parts));
+  }
   await browser.close(); server.close();
-  await new Promise((res, rej) => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmpV, '-ss', String(from), '-t', String(to - from + 1 / FPS), '-i', tmpA,
-    '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', OUT], { stdio: 'inherit' }).on('close', c => c ? rej(new Error('mux failed')) : res()));
-  fs.unlinkSync(tmpV); fs.unlinkSync(tmpA);
-  console.log('wrote', OUT);
-})().catch(e => { console.error(e); process.exit(1); });
+  if (!has('audio-only') && !has('no-audio')) { await run(['-i', V, '-ss', String(from), '-t', String(to - from), '-i', A, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', OUT]); fs.unlinkSync(V); fs.unlinkSync(A); console.log('wrote', OUT); }
+  else console.log('wrote', has('audio-only') ? A : V);
+})().catch(e => { console.error('FAILED', e); process.exit(1); });

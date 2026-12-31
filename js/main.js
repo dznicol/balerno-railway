@@ -135,28 +135,32 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
   const exitPortal = P(TUN[1] - 6);
   const portalCam = (() => { const o = P(TUN[1] + 42, -7); return new THREE.Vector3(o.x, getH(o.x, o.z) + 2.6, o.z); })();
   const hotel = rail.hotel, castle = rail.castle;
-  const L3 = THREE.MathUtils.lerp, CU = ST['Currie'].s, JG = ST['Juniper Green'].s, CO = ST['Colinton'].s, RB = D.road_bridges[1].s, look = (d, dy = 2) => V(P(head() + d), dy);
+  const L3 = THREE.MathUtils.lerp, CU = ST['Currie'].s, JG = ST['Juniper Green'].s, CO = ST['Colinton'].s, RB = D.road_bridges[1].s, ME = ST['Merchiston'].s, HB = D.road_bridges[4].s, look = (d, dy = 2) => V(P(head() + d), dy);
   const shots = [
     { from: 0, name: 'Balerno', fn: (u) => { const f = P(head() - 14, 0); const ang = L3(-2.5, -1.2, u), d = L3(190, 34, u ** 0.8), h = L3(105, 8, u ** 0.85); return [rotAround(f, ang, d).setY(f.y + h), V(f, 2.5)]; } },
     { s: sStart + 60, fn: (u) => { const f = P(head() - 20); return [rotAround(f, -2.6 + u * 0.5, 75).setY(f.y + 24 + u * 26), V(P(head() + 50), 2)]; } },
-    { s: sStart + 560, cut: true, fn: () => [at(sStart + 905, 9.5, 2.4, 1.5), look(-12, 2.2)] },
+    { s: sStart + 690, cut: true, fn: () => [at(sStart + 905, 9.5, 2.4, 1.5), look(-12, 2.2)] },
     { s: sStart + 960, fn: (u) => { const f = P(head() + 40); return [V(P(head() + 150 - u * 120, -190 + u * 40), 150 - u * 30), V(f, 0)]; } },
-    { s: CU - 270, name: 'Currie', cut: true, fn: () => [at(CU + 58, 5.6, 4.6), look(-6, 2)] },
+    { s: CU - 165, name: 'Currie', cut: true, fn: () => [at(CU + 58, 5.6, 4.6), look(-6, 2)] },
     { s: CU + 95, cut: true, fn: (u) => { const f = P(head() + 60, -30); return [V(P(head() - 90 + u * 30, 95 - u * 20), 78 - u * 14), V(f, 2)]; } },
-    { s: CU + 780, cut: true, fn: (u) => [V(P(head() + 34 - u * 12, -13), 3.4 + u * 2), look(-16, 2.2)] },
+    { s: CU + 800, cut: true, fn: (u) => { const p = V(P(head() + 32 - u * 8, 10.5), 4.2 + u * 2.5), g = getH(p.x, p.z) + 2.4; if (p.y < g) p.y = g; return [p, look(-15, 2.2)]; } },
     { s: JG - 330, name: 'Juniper Green', fn: (u) => { const f = P(head() - 15); return [rotAround(f, 0.7 + u * 1.3, 80).setY(f.y + 34), V(f, 2)]; } },
-    { s: JG + 130, cut: true, fn: (u) => { const f = P(head() + 200); return [V(P(head() - 120 + u * 60, -110), 190), V(f, -10)]; } },
+    { s: JG + 130, cut: true, fn: (u) => { const f = P(head() + 30 + u * 40); return [V(P(head() - 190 + u * 70, -150 + u * 30), 165 - u * 45), V(f, 0)]; } },
     { s: JG + 770, cut: true, fn: () => [at(JG + 905, -12, 3.6, 1.8), look(-10, 2.2)] },
-    { s: CO - 330, name: 'Colinton', cut: true, fn: () => [at(CO + 66, 7.5, 5.2, 2), look(-6, 2)] },
+    { s: JG + 935, cut: true, fn: (u) => { const f = P(head() + 25); return [V(P(head() + 130 - u * 70, -85 + u * 20), 58 - u * 14), V(f, 0)]; } },
+    { s: CO - 200, name: 'Colinton', cut: true, fn: () => [at(CO + 66, 7.5, 5.2, 2), look(-6, 2)] },
     { s: TUN[0] - 70, name: 'Colinton tunnel', fn: (u) => { const b = P(head() - 15.5); return [V(b, 4.85), V(P(head() + 30), 3.0)]; }, tunnel: true, blend: 1.4 },
     { s: TUN[1] - 20, fn: () => [portalCam.clone(), V(P(Math.max(TUN[1] - 6, head() - 8)), 2.2)], cut: true },
     { s: TUN[1] + 150, name: 'Colinton Dell', cut: true, fn: (u) => { const f = P(head() - 10); return [V(P(head() + 110, -36 + u * 30), 40), V(f, 1)]; } },
     { s: TUN[1] + 720, fn: (u) => { const f = P(head() + 20); return [V(P(head() - 80 + u * 40, 70), 62 - u * 16), V(f, 1)]; } },
     { s: RB - 260, cut: true, fn: () => [at(RB - 62, -13, 8, 2), look(-8, 2)] },
-    { s: via.s0 - 330, name: 'Slateford', fn: (u) => [slatefordCam.clone(), new THREE.Vector3().lerpVectors(V(viaMid, 0), V(P(head() - 20), 0), 0.12 + 0.4 * u)], cut: true },
+    { s: RB - 40, cut: true, fn: () => [at(D.canal_cross + 48, 4.2, 4.6, 0.5), look(-8, 2.2)] },
+    { s: D.canal_cross + 100, cut: true, fn: (u) => { const f = P(head() + 30); return [V(P(head() - 70 + u * 60, -75), 52 - u * 8), V(f, 0)]; } },
+    { s: via.s0 - 215, name: 'Slateford', fn: (u) => [slatefordCam.clone(), new THREE.Vector3().lerpVectors(V(viaMid, 0), V(P(head() - 20), 0), 0.12 + 0.4 * u)], cut: true },
     { s: via.s1 + 60, cut: true, fn: (u) => { const f = P(head() + 40, 20); return [V(P(head() - 90 + u * 120, -95), 62 + u * 40), V(f, 0)]; } },
     { s: ST['Slateford'].s + 760, name: 'Edinburgh', fn: (u) => { const f = P(head()); const c = castle; return [V(P(head() - 170 + u * 50, -100), 120), new THREE.Vector3().lerpVectors(V(f, 0), c, 0.2 + u * 0.15)]; } },
-    { s: ST['Merchiston'].s + 90, cut: true, fn: () => { const f = P(head() - 20); return [V(P(head() + 25, -11), 7), V(f, 2.5)]; } },
+    { s: ME - 170, cut: true, fn: () => [at(ME + 66, -5.2, 4.9, 1), look(-8, 2.4)] },
+    { s: HB + 14, cut: true, fn: () => { const f = P(head() - 20); return [V(P(head() + 25, -9.5), 6.2), V(f, 2.5)]; } },
     { s: ST['Dalry Road'].s - 60, name: 'Princes Street', fn: (u) => { const f = P(head() - 10); return [V(P(head() + 260 - u * 90, -80), 120 - u * 50), new THREE.Vector3().lerpVectors(V(f, 0), hotel, 0.12)]; } },
     { s: ENDS - 420, cut: true, fn: (u) => { const f = P(head() - 12); return [V(P(head() + 9, -3.6), 3.4), V(f, 2.6)]; } },
     { t: tArrive + 5, cut: true, fn: (u) => { const a = 2.62 + u * 0.55, d = 175 + u * 190; return [new THREE.Vector3(hotel.x + Math.cos(a) * d, hotel.y + 34 + u * 62, hotel.z + Math.sin(a) * d), new THREE.Vector3().lerpVectors(hotel, castle, 0.10 + 0.30 * u).setY(hotel.y + 4 + u * 18)]; } },
@@ -164,10 +168,10 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
   shots.forEach(sh => { sh.t0 = sh.t ?? (sh.s !== undefined ? timeAt(sh.s) : 0); });
   shots.forEach((sh, i) => { sh.t1 = i < shots.length - 1 ? shots[i + 1].t0 : END; });
   // keep the camera's own path clear: fell anything within a few metres of the lens or right in front of it
-  const clearings = [], cl = {}; for (let f = 0; f <= 1; f += 0.1) for (const w of [-90, -45, 0, 45]) { const m = P(viaMidS + w); clearings.push([slatefordCam.x + (m.x - slatefordCam.x) * f, slatefordCam.z + (m.z - slatefordCam.z) * f, 6 + 9 * f]); } for (let tt = 0; tt < END; tt += 0.8) { const k = Math.max(0, shots.findLastIndex(q => q.t0 <= tt)), q = shots[k]; [cur.s] = stateAt(tt); const [a, b] = q.fn((tt - q.t0) / Math.max(0.01, q.t1 - q.t0)), d = b.clone().sub(a), l = d.length(); if (a.y - getH(a.x, a.z) > 45) continue;
+  const clearings = [], cl = {}; for (let f = 0; f <= 1; f += 0.1) for (const w of [-90, -45, 0, 45]) { const m = P(viaMidS + w); clearings.push([slatefordCam.x + (m.x - slatefordCam.x) * f, slatefordCam.z + (m.z - slatefordCam.z) * f, 13 + 5 * f]); } for (let tt = 0; tt < END; tt += 0.8) { const k = Math.max(0, shots.findLastIndex(q => q.t0 <= tt)), q = shots[k]; [cur.s] = stateAt(tt); const [a, b] = q.fn((tt - q.t0) / Math.max(0.01, q.t1 - q.t0)), d = b.clone().sub(a), l = d.length(); if (a.y - getH(a.x, a.z) > 45) continue;
     for (let f = 0; f <= Math.min(l * 0.85, 70); f += 9) { const p = a.clone().addScaledVector(d, f / l); if (p.y - getH(p.x, p.z) > 26) continue; const key = `${Math.round(p.x / 5)},${Math.round(p.z / 5)}`; if (!cl[key]) { cl[key] = 1; clearings.push([p.x, p.z, f < 12 ? 9 : 6]); } } }
   const cgrid = new Map(); clearings.forEach(c => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = `${Math.floor(c[0] / 12) + i},${Math.floor(c[1] / 12) + j}`; (cgrid.get(k) || cgrid.set(k, []).get(k)).push(c); } });
-  const kept = []; for (let i = 0; i < treesL.length; i += 4) { const x = treesL[i], z = treesL[i + 1], c = treesL[i + 3] > 6 ? null : cgrid.get(`${Math.floor(x / 12)},${Math.floor(z / 12)}`); if (treesL[i + 3] < 7 && D.stations.some(S => { const p = P(S.s); return S.kind === 'branch' && (p.x - x) ** 2 + (p.z - z) ** 2 < 62 * 62; })) continue; if (!c || !c.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < q[2] ** 2)) kept.push(x, z, treesL[i + 2], treesL[i + 3]); }
+  const termP = P(ENDS - 120), kept = []; for (let i = 0; i < treesL.length; i += 4) { const x = treesL[i], z = treesL[i + 1], c = treesL[i + 3] > 6 ? null : cgrid.get(`${Math.floor(x / 12)},${Math.floor(z / 12)}`); if (Math.hypot(x - termP.x, z - termP.z) < 150) continue; if (treesL[i + 3] < 7 && D.stations.some(S => { const p = P(S.s); return S.kind === 'branch' && (p.x - x) ** 2 + (p.z - z) ** 2 < 62 * 62; })) continue; if (!c || !c.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < q[2] ** 2)) kept.push(x, z, treesL[i + 2], treesL[i + 3]); }
   // rough grass and nettles along the lineside
   for (let ss = 10; ss < J; ss += 0.055) { const v = Math.sin(ss * 127.1) * 43758.5, h = v - Math.floor(v), v2 = Math.sin(ss * 311.7) * 24634.6, g = v2 - Math.floor(v2), off = (g > 0.5 ? 1 : -1) * (3.9 + 13 * h * h); if (ss > TUN[0] - 4 && ss < TUN[1] + 4 || D.stations.some(S => Math.abs(S.s - ss) < S.len / 2 + 8 && Math.abs(off) < 14)) continue; const o = path.at(ss, off, {}); if (Math.abs(getH(o.x, o.z) - o.y) > 12) continue; const w = riverPt(o.x, o.z); if (Math.hypot(w[0] - o.x, w[2] - o.z) < w[3] / 2 + 1) continue; kept.push(o.x, o.z, (h * 7 % 1) > 0.965 ? 0.6 + 0.4 * g : 0.22 + 0.42 * ((g * 13) % 1), (h * 7 % 1) > 0.965 ? 9 : 8); }
   const trees = new Trees(scene, new Float32Array(kept), kinds, [], SUN);
@@ -176,9 +180,9 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
   const captions = [
     { t: 0.5, when: 'Summer 1905', title: 'Balerno', text: 'The station sits in a cutting on a curve, with Lanark Road bridging the line at the end of the platform and the goods yard running off towards the river. Westward the line swung north and fell away to rejoin the main line at Ravelrig Junction.' },
     { s: sStart + 1100, when: 'The Water of Leith', title: 'A line built for the mills', text: 'Paper, snuff, flour and leather mills lined the river. Twenty-two of them stood between Slateford and Balerno. The branch opened in 1874 to carry their traffic, and passengers came with it.' },
-    { s: ST['Currie'].s - 250, when: mi(ST['Currie'].s), title: 'Currie', text: 'The largest station on the branch, with its only passing loop. Beyond the village the line runs past the great Kinleith paper mill.' },
+    { s: ST['Currie'].s - 160, when: mi(ST['Currie'].s), title: 'Currie', text: 'The largest station on the branch, with its only passing loop. Beyond the village the line runs past the great Kinleith paper mill.' },
     { s: ST['Juniper Green'].s - 280, when: mi(ST['Juniper Green'].s), title: 'Juniper Green', text: 'Mill workers’ cottages by the water, with newer villas for Edinburgh commuters up on the Lanark Road.' },
-    { s: ST['Colinton'].s - 270, when: mi(ST['Colinton'].s), title: 'Colinton', text: 'The station sits below the old village and Spylaw Mill. The Caledonian built a special class of small-wheeled tank engine for these gradients and curves: the ‘Balerno tanks’, or ‘Threepenny Bits’.' },
+    { s: ST['Colinton'].s - 195, when: mi(ST['Colinton'].s), title: 'Colinton', text: 'The station sits below the old village and Spylaw Mill. The Caledonian built a special class of small-wheeled tank engine for these gradients and curves: the ‘Balerno tanks’, or ‘Threepenny Bits’.' },
     { s: TUN[0] - 60, when: 'Into the dark', title: 'Colinton tunnel', text: 'A curving bore, 150 yards long, under the village. Today it carries the Water of Leith Walkway and a mural of Robert Louis Stevenson’s “From a Railway Carriage”.' },
     { s: TUN[1] + 170, when: 'Colinton Dell', title: 'Through the gorge', text: 'The wooded dell past Katesmill and Redhall. The old trackbed is now the riverside walkway.' },
     { s: via.s0 - 470, when: 'Slateford', title: 'Aqueduct and viaduct', text: 'The branch passes under Lanark Road at Redhall and then under the Union Canal, joins the main line, and crosses the Caledonian viaduct beside the canal’s 1822 aqueduct.' },
@@ -230,7 +234,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
     const depth = Math.min(bs - TUN[0] - 6, TUN[1] - 6 - bs);
     return best < 16 && pos.y < o.y + 6.4 && pos.y > o.y - 2 ? Math.max(0, Math.min(1, (depth + 4) / 14)) : 0;
   };
-  let inside = 0, subK = 0, shot0 = 0; const EXPO = 0.80;
+  let inside = 0, subK = 0, shot0 = 0; const EXPO = 0.92;
 
   const SUB = +(Q.get('sub') || 4);
   function frame() { const d = Math.min(0.05, clock.getDelta()); film.frame(1, () => step(d), EXPO * (1 + inside * 1.6), st.t); requestAnimationFrame(frame); }
@@ -386,17 +390,17 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
     sound.startOffline(END + 1); sound.setOn(true); st.playing = true; st.cam = 'cine';
     window.__render = {
       END,
-      W: film.w, H: film.h,
+      W: film.w, H: film.h, sim: (i, fps) => { subK = 0; const t = Math.min(END, i / fps); step(Math.max(1e-4, t - st.t), t); return st.t; },
       frame: (i, fps, N = SUB) => { const t0 = Math.min(END, i / fps); film.frame(N, (k) => { subK = k; const t = Math.min(END, t0 + 0.5 * k / N / fps); step(Math.max(1e-4, t - st.t), t); }, EXPO * (1 + inside * 1.6), t0); titles(t0); return st.t; },
-      // raw pixels go straight to the local render server, bottom row first
-      send: async (url) => { const gl = renderer.getContext(), n = film.w * film.h * 4; if (!window.__px) window.__px = new Uint8Array(n); gl.readPixels(0, 0, film.w, film.h, gl.RGBA, gl.UNSIGNED_BYTE, window.__px); const r = await fetch(url, { method: 'POST', body: window.__px }); return r.status; },
+      // frames go to the local render server over a socket, at most three in flight
+      open: (url) => new Promise((ok, no) => { const w = window.__ws = new WebSocket(url); window.__fl = 0; w.onopen = () => ok(1); w.onerror = no; w.onmessage = () => { window.__fl--; if (window.__wk) { const f = window.__wk; window.__wk = null; f(); } }; }),
+      send: async () => { const px = window.__px || (window.__px = new Uint8Array(film.w * film.h * 1.5)); film.yuv(px); while (window.__fl > 2) await new Promise(r => { window.__wk = r; }); window.__fl++; window.__ws.send(px); },
       audio: async () => {   // 16-bit stereo WAV, returned as base64 chunks
-        const buf = await sound.ctx.startRendering();
-        const n = buf.length, L = buf.getChannelData(0), R = buf.getChannelData(1);
+        const L = await sound.renderOffline(), R = L, n = L.length;
         const out = new DataView(new ArrayBuffer(44 + n * 4));
         const W = (o, str) => { for (let i = 0; i < str.length; i++) out.setUint8(o + i, str.charCodeAt(i)); };
         W(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); W(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 2, true);
-        out.setUint32(24, buf.sampleRate, true); out.setUint32(28, buf.sampleRate * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true); W(36, 'data'); out.setUint32(40, n * 4, true);
+        out.setUint32(24, 48000, true); out.setUint32(28, 48000 * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true); W(36, 'data'); out.setUint32(40, n * 4, true);
         let peak = 1e-6; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
         const g = Math.min(1, 0.89 / peak);
         for (let i = 0; i < n; i++) { out.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i] * g)) * 32767, true); out.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i] * g)) * 32767, true); }

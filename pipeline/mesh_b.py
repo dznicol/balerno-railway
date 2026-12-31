@@ -39,7 +39,22 @@ def clean(P):
             if s<0.10 and u@v>0: P.pop(i); ch=True; break
     return np.array(P)
 n=0; FIN=[]
-for o,hs in B:
+from shapely.geometry import LineString; from shapely.ops import unary_union
+CUT=unary_union([LineString(Z['T'][4075:][::6]).buffer(17),*[LineString(np.array(p)[::3][:,[0,2]]).buffer(9) for p in J['others']],*LAND]); wi=lambda P:np.stack([((P[:,0]/MPP+W/2)-192)*4,((P[:,1]/MPP+H/2)-128)*4],1)
+def pieces(B):                                                             # take the railway out of anything the hatching joined on to it
+    for o,hs in B:
+        P=w(o); pg=Polygon(P)
+        if P[:,0].max()<w([(5560,0)])[0][0] or not pg.is_valid or not pg.intersects(CUT): yield o,hs; continue
+        full=Polygon(P,[w(h) for h in hs if len(h)>2]); full=full if full.is_valid else full.buffer(0); q=full.difference(CUT)
+        if q.area>0.97*full.area: yield o,hs; continue
+        if q.area<0.3*full.area and full.area<4000: continue
+        q=q.buffer(-2.4,join_style=2).buffer(2.4,join_style=2)
+        for g in (q.geoms if q.geom_type=='MultiPolygon' else [q]):
+            if g.is_empty or g.area<40: continue
+            g=g.simplify(0.8); mr=g.minimum_rotated_rectangle.exterior.coords; l=sorted([math.dist(mr[0],mr[1]),math.dist(mr[1],mr[2])])
+            if l[1]/max(l[0],.1)>6 and l[0]<16: continue
+            yield wi(np.array(g.exterior.coords)[:-1]).tolist(),[wi(np.array(i.coords)[:-1]).tolist() for i in g.interiors]
+for o,hs in pieces(B):
     P=w(o); c=P.mean(0); pg=Polygon(P)
     if not pg.is_valid: pg=pg.buffer(0)
     if pg.is_empty or pg.geom_type!='Polygon': continue
@@ -128,7 +143,7 @@ for o,hs in B:
         cv2.fillPoly(im,[np.round((q-mn)/r).astype(np.int32) for q in [P,*holes]],1); sk,dist=medial_axis(im>0,return_distance=True); dist=nd.gaussian_filter(dist,0.8)*r
         ys,xs=np.nonzero(sk&(dist>1.3)); pts=[];used=set()
         bay=None
-        works=(kind in (3,4) and dist.max()>7.5) or (kind==1 and dist.max()>10.5)
+        works=(kind in (3,4) and dist.max()>7.5) or (kind==1 and dist.max()>10.5 and pg.area/(pg.length/2)>15 and not holes)
         if works:                                                               # ridge-and-furrow works roof
             bay=rng.uniform(7.5,9.5); rect=cv2.minAreaRect(P.astype(np.float32)); th=math.radians(rect[2]); th+= math.pi/2 if rect[1][0]<rect[1][1] else 0; ax=np.array([math.cos(th),math.sin(th)]); nx=np.array([-ax[1],ax[0]])
             c0=n0.mean(0); uu,vv=(n0-c0)@ax,(n0-c0)@nx; pgq=Polygon(P,[q for q in holes]).buffer(-0.35)

@@ -105,7 +105,7 @@ export class Film {
         void main() { vec3 c = texture2D(t, u).rgb; vec3 b = textureLod(t, u, 4.0).rgb*0.45 + textureLod(t, u, 5.5).rgb*0.33 + textureLod(t, u, 7.0).rgb*0.22; c = mix(c, b, 0.055); c *= uE;
           vec2 q = u - 0.5; c *= 1.0 - 0.42*dot(q, q);
           c = mat3(0.59719,0.07600,0.02840,0.35458,0.90834,0.13383,0.04823,0.01566,0.83777)*c; c = fit(c); c = clamp(mat3(1.60475,-0.10208,-0.00327,-0.53108,1.10813,-0.07276,-0.07367,-0.00605,1.07602)*c, 0.0, 1.0);
-          float l = dot(c, vec3(0.2126,0.7152,0.0722)); c = mix(vec3(l), c, 0.94); c *= mix(vec3(0.985,1.0,1.02), vec3(1.02,1.0,0.965), smoothstep(0.05, 0.6, l));   // a touch of warmth in the light, cool in the shade
+          float l = dot(c, vec3(0.2126,0.7152,0.0722)); c = mix(vec3(l), c, 1.02); c = mix(c, c*c*(3.0 - 2.0*c), 0.22); c *= mix(vec3(0.985,1.0,1.02), vec3(1.02,1.0,0.965), smoothstep(0.05, 0.6, l));   // a touch of warmth in the light, cool in the shade
           c = mix(c*12.92, 1.055*pow(max(c, 1e-5), vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); c += (g(gl_FragCoord.xy) - 0.5)*0.016; c *= uFade;
           vec4 o = texture2D(tO, u); c = mix(c, o.a > 0.0 ? o.rgb : c, o.a*uO); gl_FragColor = vec4(c, 1.0); }` });
     this.overlay = document.createElement('canvas'); this.overlay.width = this.overlay.height = 4; this.tO = new THREE.CanvasTexture(this.overlay); this.tO.premultiplyAlpha = false; this.fin.uniforms.tO.value = this.tO; this.resize();
@@ -116,6 +116,17 @@ export class Film {
     this.acc = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.w = w; this.h = h;
   }
   pass(m, target, clear) { const r = this.renderer; this.q.material = m; r.setRenderTarget(target); const ac = r.autoClear; r.autoClear = false; if (clear) { r.setClearColor(0, 0); r.clear(); } r.render(this.qs, this.qc); r.autoClear = ac; }
+  // BT.709 limited-range planar 4:2:0, packed four bytes to a texel, top row first: 2.7 times less to move than RGBA
+  yuv(buf) {
+    const { w, h } = this, r = this.renderer, gl = r.getContext();
+    if (!this.frt) { this.frt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); this.yrt = new THREE.WebGLRenderTarget(w / 4, h * 1.5, { depthBuffer: false });
+      this.ym = new THREE.ShaderMaterial({ vertexShader: VS, depthTest: false, depthWrite: false, uniforms: { t: { value: null } }, fragmentShader: `uniform sampler2D t; const int W = ${w}, H = ${h};
+        float Y(int x, int y) { return (16.0 + 219.0*dot(texelFetch(t, ivec2(x, H-1-y), 0).rgb, vec3(0.2126,0.7152,0.0722)))/255.0; }
+        float C(int x, int y, bool v) { vec3 c = texture2D(t, vec2(float(2*x+1)/float(W), 1.0 - float(2*y+1)/float(H))).rgb; float l = dot(c, vec3(0.2126,0.7152,0.0722)); return (128.0 + 224.0*(v ? (c.r-l)/1.5748 : (c.b-l)/1.8556))/255.0; }
+        void main() { ivec2 p = ivec2(gl_FragCoord.xy); if (p.y < H) { int x = p.x*4; gl_FragColor = vec4(Y(x,p.y), Y(x+1,p.y), Y(x+2,p.y), Y(x+3,p.y)); return; }
+          int q = p.y - H; bool v = q >= H/4; if (v) q -= H/4; int b = p.x*4, y = q*2; if (b >= W/2) { b -= W/2; y++; } gl_FragColor = vec4(C(b,y,v), C(b+1,y,v), C(b+2,y,v), C(b+3,y,v)); }` }); }
+    this.pass(this.fin, this.frt, false); this.ym.uniforms.t.value = this.frt.texture; this.pass(this.ym, this.yrt, false); gl.readPixels(0, 0, w / 4, h * 1.5, gl.RGBA, gl.UNSIGNED_BYTE, buf); r.setRenderTarget(null);
+  }
   // draw() is called once per sub-frame to move the world; sub-frames give both anti-aliasing and a 180-degree shutter
   frame(N, draw, exposure, time) {
     const r = this.renderer, c = this.camera, U = this.ao.uniforms, H = (i, b) => { let f = 1, x = 0; while (i > 0) { f /= b; x += f * (i % b); i = Math.floor(i / b); } return x; };
