@@ -1,7 +1,7 @@
 // The railway: alignment, permanent way, structures, stations, landmarks
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { getH, wallMaterial, gableGeo, stoneMat, STONE } from './world.js';
+import { getH, wallMaterial, gableGeo, stoneMat, surfaceMat, STONE } from './world.js';
 import { tex, ballastCanvas, nameboard, tunnelCanvas, stoneCanvas } from './textures.js';
 
 // ---------------------------------------------------------------- path
@@ -115,7 +115,9 @@ export function buildRailway(scene, D, path, renderer) {
   tracks.push({ s0: 0, s1: ENDS, off: () => 0, main: true });                                  // the running line
   tracks.push({ s0: J - 60, s1: ENDS, off: s => 3.65 * ramp(s, J - 60, J - 10) });           // second main line track
   const bal = st['Balerno'];
-  tracks.push({ s0: bal.s - 75, s1: bal.s + 70, off: s => -4.5 * ramp(s, bal.s - 75, bal.s - 45) * (1 - ramp(s, bal.s + 40, bal.s + 70)) });  // Balerno run-round loop
+  tracks.push({ s0: bal.s - 75, s1: bal.s + 70, off: s => -4.2 * ramp(s, bal.s - 75, bal.s - 45) * (1 - ramp(s, bal.s + 40, bal.s + 70)) });  // Balerno run-round loop
+  const cur = st['Currie'], loopC = s => -4.0 * ramp(s, cur.s - 105, cur.s - 65) * (1 - ramp(s, cur.s + 65, cur.s + 105));
+  tracks.push({ s0: cur.s - 105, s1: cur.s + 105, off: loopC });     // Currie: the branch's only crossing loop
   // goods yard: a trailing spur running south-west from the station (as on the OS 25-inch map)
   const yp = new Path(D.yard, 4), YL = yp.len;
   out.yard = yp;
@@ -123,9 +125,9 @@ export function buildRailway(scene, D, path, renderer) {
   tracks.push({ p: yp, s0: 60, s1: YL - 14, off: s => 4.5 * ramp(s, 60, 90) });     // coal road
   tracks.push({ p: yp, s0: 80, s1: YL - 30, off: s => 9 * ramp(s, 80, 115) });      // coal drops
   tracks.push({ p: yp, s0: 70, s1: YL - 40, off: s => -4.5 * ramp(s, 70, 100) });   // goods shed road
-  const F0 = ENDS - 330, F1 = ENDS - 270;
-  [-24, -17, -10].forEach(o => tracks.push({ s0: F0, s1: ENDS, off: s => o * ramp(s, F0, F1) }));
-  [11, 18].forEach(o => tracks.push({ s0: F0, s1: ENDS, off: s => 3.65 + (o - 3.65) * ramp(s, F0, F1) }));
+  const F0 = ENDS - 400, F1 = ENDS - 215;                               // seven platforms fan out from the Morrison Street bridge
+  [-28, -24.2, -12.6, -8.8].forEach(o => tracks.push({ s0: F0, s1: ENDS, off: s => o * ramp(s, F0, F1) }));
+  [15.4, 19.2, 30].forEach(o => tracks.push({ s0: F0, s1: ENDS, off: s => 3.65 + (o - 3.65) * ramp(s, F0, F1) }));
   out.tracks = tracks;
   const fanOffsets = { a: -24, b: -17, c: -10, d: 11, e: 18 };
 
@@ -137,13 +139,13 @@ export function buildRailway(scene, D, path, renderer) {
   const sleeperM = new THREE.MeshStandardMaterial({ color: 0x3b3027, roughness: 0.95 });
   const ironM = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.6, metalness: 0.5 });
   const oxideM = new THREE.MeshStandardMaterial({ color: 0x4a2f28, roughness: 0.7, metalness: 0.2 });
-  const stoneM = stoneMat([150, 138, 116]);
+  const stoneM = stoneMat([146, 132, 108], { ashlar: true });
   const darkStoneM = stoneMat([118, 108, 94], { soot: 0.6, seed: 9 });
-  const redStoneM = stoneMat([150, 72, 54], { seed: 13 });
+  const redStoneM = stoneMat([148, 104, 86], { ashlar: true });
   const woodM = new THREE.MeshStandardMaterial({ color: 0x6e5a44, roughness: 0.9 });
   const creamM = new THREE.MeshStandardMaterial({ color: 0xd9cfb6, roughness: 0.8 });
-  const slateM = new THREE.MeshStandardMaterial({ color: 0x3c3f45, roughness: 0.7, side: THREE.DoubleSide });
-  const brickM = new THREE.MeshStandardMaterial({ color: 0x7a4535, roughness: 0.95 });
+  const slateM = surfaceMat('slate', [86, 88, 94], 2.5, { rough: 0.6, side: THREE.DoubleSide, soot: 0.3 });
+  const brickM = surfaceMat('ashlar', [128, 74, 56], 0.9, { soot: 0.6 });
   const frameM = new THREE.MeshStandardMaterial({ color: 0x2c2e31, roughness: 0.6, metalness: 0.4 });
   out.mats = { stoneM, darkStoneM, ironM, woodM };
   [ballastM, railM, railSideM, oxideM, stoneM, darkStoneM, ironM, frameM].forEach(m => m.side = THREE.DoubleSide);
@@ -155,11 +157,11 @@ export function buildRailway(scene, D, path, renderer) {
   const single = [[-2.9, -1.3], [-1.75, 0], [1.75, 0], [2.9, -1.3]];
   const dbl = [[-2.9, -1.3], [-1.75, 0], [5.4, 0], [6.55, -1.3]];
   add(sweep(path, 0, J - 60, 2, single, () => 0, { uScale: 2.5, vScale: 2.5 }), ballastM, false);
-  add(sweep(path, J - 62, ENDS - 300, 2, dbl, () => 0, { uScale: 2.5, vScale: 2.5 }), ballastM, false);
+  add(sweep(path, J - 62, ENDS - 395, 2, dbl, () => 0, { uScale: 2.5, vScale: 2.5 }), ballastM, false);
   // yards: wide slabs
-  add(sweep(path, bal.s - 85, bal.s + 80, 2, [[-8.5, -0.8], [-7.5, 0], [2.9, 0], [3.9, -0.8]], () => 0, { uScale: 2.5, vScale: 2.5 }), ballastM, false);
+  add(sweep(path, bal.s - 85, bal.s + 80, 2, [[-7.4, -0.8], [-6.4, 0], [2.9, 0], [3.9, -0.8]], () => 0, { uScale: 2.5, vScale: 2.5 }), ballastM, false);
   add(sweep(yp, 10, YL, 2, [[-8.5, -0.8], [-7.5, 0], [12.5, 0], [13.5, -0.8]], s => 0, { uScale: 2.5, vScale: 2.5 }), ballastM, false);
-  add(sweep(path, ENDS - 340, ENDS + 4, 2, [[-28, -0.6], [-27, 0], [22, 0], [23, -0.6]], () => 0, { uScale: 2.5, vScale: 2.5 }), ballastM, false);
+  add(sweep(path, ENDS - 405, ENDS + 4, 2, [[-32, -0.6], [-31, 0], [33, 0], [34, -0.6]], () => 0, { uScale: 2.5, vScale: 2.5 }), ballastM, false);
 
   // ---- rails + sleepers
   const railProf = (c) => [[c - 0.036, 0.13], [c - 0.036, 0.29], [c + 0.036, 0.29], [c + 0.036, 0.13]];
@@ -200,6 +202,7 @@ export function buildRailway(scene, D, path, renderer) {
     const prof = [[e, -1.2], [e, 0.82], [e + 0.45, 0.95], [e + width, 0.95], [e + width, -1.6]].map(([a, b]) => [a * sg, b]);
     if (sg < 0) prof.reverse();
     add(sweep(path, s0, s1, 2, prof, offFn), platM);
+    for (const s of [s0, s1]) { path.at(s, offFn(s) + sg * (e + width / 2), o); const c = new THREE.Mesh(new THREE.BoxGeometry(width, 2.4, 0.35), stoneM); c.position.set(o.x, o.y - 0.27, o.z); c.rotation.y = Math.atan2(o.tx, o.tz); c.castShadow = c.receiveShadow = true; scene.add(c); }
     add(sweep(path, s0, s1, 2, [[e * sg, 0.82], [(e + 0.5) * sg, 0.97]].sort((a, b) => a[0] - b[0]), offFn), copeM, false);
   };
   const building = (s, lateral, len, dep, h, opts = {}) => {
@@ -223,15 +226,24 @@ export function buildRailway(scene, D, path, renderer) {
       const val = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, len * 0.9), creamM); val.position.set((opts.face || 1) * (dep / 2 + cw), 3.3, 0); grp.add(val);
       for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.6, 8), ironM); c.position.set((opts.face || 1) * (dep / 2 + cw - 0.6), 1.8, -len * 0.4 + k * len * 0.2); grp.add(c); }
     }
+    if (opts.wood) {   // dark framing, plinth, brick chimney
+      const T = new THREE.MeshStandardMaterial({ color: 0x4a2a1c, roughness: 0.8 });
+      for (const y of [0.35, 1.05, h - 0.15]) { const b = new THREE.Mesh(new THREE.BoxGeometry(dep + 0.08, 0.14, len + 0.08), T); b.position.y = y; grp.add(b); }
+      for (const x of [-1, 1]) for (let k = 0; k <= 6; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 0.14), T); b.position.set(x * (dep / 2 + 0.02), h / 2, -len / 2 + k * len / 6); grp.add(b); }
+    }
+    for (const z of (len > 14 ? [-0.3, 0.28] : [0.2])) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.7, dep * 0.45 + 1.4, 1.1), brickM); c.position.set(0, h + (dep * 0.45 + 1.4) / 2 - 0.2, z * len); grp.add(c); }
     grp.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
     grp.position.set(o.x, o.y + 0.95, o.z); grp.rotation.y = Math.atan2(o.tx, o.tz);
     scene.add(grp); return grp;
   };
+  const plankT = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d'); for (let k = 0; k < 16; k++) { const v = 205 + Math.sin(k * 12.9) * 22; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(k * 16, 0, 16, 256); g.fillStyle = 'rgba(40,30,20,.75)'; g.fillRect(k * 16, 0, 1.6, 256); for (let j = 0; j < 14; j++) { g.fillStyle = `rgba(70,55,35,${0.05 + 0.06 * Math.abs(Math.sin(k * 7 + j * 3))})`; g.fillRect(k * 16 + (j * 5) % 14, 0, 1, 256); } } const t = tex(c); return t; })();
+  plankT.repeat.set(3, 1);
+  const timberM = new THREE.MeshStandardMaterial({ map: plankT, color: 0xbfa777, roughness: 0.85 });
   const board = (s, lateral, name) => {
     path.at(s, lateral, o);
     const g = new THREE.Group();
     const b = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.66), new THREE.MeshStandardMaterial({ map: nameboard(name), roughness: 0.6, side: THREE.DoubleSide }));
-    b.position.y = 2.4; b.rotation.y = Math.PI / 2; g.add(b);
+    b.material.side = THREE.FrontSide; b.position.set(0.02, 2.4, 0); b.rotation.y = Math.PI / 2; g.add(b); const b2 = b.clone(); b2.position.x = -0.02; b2.rotation.y = -Math.PI / 2; g.add(b2);
     for (const z of [-1.8, 1.8]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.4, 0.12), woodM); p.position.set(0, 1.2, z); g.add(p); }
     g.position.set(o.x, o.y + 0.95, o.z); g.rotation.y = Math.atan2(o.tx, o.tz); scene.add(g);
   };
@@ -258,24 +270,40 @@ export function buildRailway(scene, D, path, renderer) {
     g.position.set(o.x, o.y, o.z); g.rotation.y = Math.atan2(o.tx, o.tz) + (facing < 0 ? Math.PI : 0); scene.add(g);
   };
 
-  D.stations.forEach((S) => {
+  // passengers and staff: small figures in Edwardian dark coats, long skirts and hats
+  const folk = [];
+  const people = (s0, s1, lat, n, seed) => { for (let k = 0; k < n; k++) { const v = Math.sin(k * 91.7 + seed) * 4375.5, f = v - Math.floor(v), g = Math.sin(k * 37.1 + seed * 3) * 917.3, h = g - Math.floor(g); path.at(s0 + (s1 - s0) * f, lat + (h - 0.5) * 2.2, o); folk.push([o.x, o.y + 0.95, o.z, h * 6.28, k % 3 === 0 ? 1 : 0, f]); } };
+  const lampM = new THREE.MeshStandardMaterial({ color: 0xe9e2c8, roughness: 0.3 });
+  const lamp = (s, lat) => { path.at(s, lat, o); const g = new THREE.Group(), p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 3.1, 8), ironM); p.position.y = 1.55; g.add(p); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.13, 0.42, 6), lampM); l.position.y = 3.3; g.add(l); const c = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.2, 6), ironM); c.position.y = 3.6; g.add(c); g.traverse(q => { if (q.isMesh) q.castShadow = true; }); g.position.set(o.x, o.y + 0.95, o.z); scene.add(g); };
+  const paling = (s0, s1, lat) => { const L = s1 - s0; add(sweep(path, s0, s1, 2, [[lat - 0.03, 0.95], [lat - 0.03, 2.1], [lat + 0.03, 2.1], [lat + 0.03, 0.95]]), creamD, true); };
+  const creamD = new THREE.MeshStandardMaterial({ map: plankT, color: 0xcfc3a2, roughness: 0.8, side: THREE.DoubleSide });
+  D.stations.forEach((S, q9) => {
     const s0 = S.s - S.len / 2, s1 = S.s + S.len / 2;
     if (S.kind === 'terminus') return;
     if (S.kind === 'branch') {
-      const side = S.side >= 0 ? -1 : 1;  // side 1 = left of travel
-      platform(s0, s1, () => 0, side);
-      building(S.s + 8, side * 9.2, 22, 6.5, 4.6, { canopy: 3.2, face: -side });
-      board(s0 + 12, side * 5.2, S.name); board(s1 - 12, side * 5.2, S.name);
-      sigBox(s1 + 25, -side * 7);
-      signal(s0 - 120, -side * 3.0); signal(s1 + 70, side * 3.0, -1);
+      const side = S.side;                              // +1 = right of travel, as drawn on the map
+      const two = S.name === 'Currie', near = two && side < 0 ? (t => loopC(t)) : () => 0, nz = two && side < 0 ? -4.0 : 0;
+      platform(s0, s1, near, side);
+      building(S.s + (S.name === 'Balerno' ? -6 : 4), nz + side * 9.0, S.name === 'Currie' ? 24 : 17, 5.2, 3.7, { canopy: 2.4, face: -side, wall: timberM, wood: true });
+      if (S.name === 'Balerno') { building(S.s + 24, 21, 11, 8.5, 6.2, { face: -1 }); building(S.s + 31, 25, 7, 7, 5, { face: -1 }); }   // the station master's house
+      if (two) {                                         // second platform with a shelter, and the footbridge
+        platform(s0, s1, () => 0, 1); building(S.s - 8, 7.2, 9, 3, 2.9, { face: -1, wall: timberM, wood: true }); people(s0 + 10, s1 - 10, 4, 5, 77);
+        const fbM = new THREE.MeshStandardMaterial({ color: 0x5d6a55, roughness: 0.7, metalness: 0.2 }), fb = new THREE.Group(); path.at(S.s + 32, -2, o); const sp = new THREE.Mesh(new THREE.BoxGeometry(13, 0.25, 2.0), oxideM); sp.position.y = 5.4; fb.add(sp);
+        for (const z of [-1, 1]) { for (const y of [5.5, 6.6]) { const g = new THREE.Mesh(new THREE.BoxGeometry(13, 0.1, 0.08), fbM); g.position.set(0, y, z); fb.add(g); } for (let k = 0; k < 22; k++) { const g = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.25, 0.04), fbM); g.position.set(-6.2 + k * 0.59, 6.05, z); g.rotation.z = k % 2 ? 0.5 : -0.5; fb.add(g); } }
+        for (const x of [-6, 6]) { for (const z of [-0.9, 0.9]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.25, 5.4, 0.25), oxideM); c.position.set(x, 2.7, z); fb.add(c); } const l = Math.hypot(4.5, 7.5), t = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.2, l), oxideM); t.position.set(x, 3.2, -1 - 3.75); t.rotation.x = -Math.atan2(4.5, 7.5); fb.add(t); }
+        fb.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); fb.position.set(o.x, o.y, o.z); fb.rotation.y = Math.atan2(o.tx, o.tz); scene.add(fb);
+        board(s0 + 14, 5.0, S.name);
+      }
+      paling(s0 + 2, S.s - 16, nz + side * 6.4); paling(S.s + 18, s1 - 2, nz + side * 6.4);
+      board(s0 + 14, nz + side * 5.4, S.name); board(s1 - 14, nz + side * 5.4, S.name); for (const t of [0.12, 0.35, 0.85]) lamp(s0 + S.len * t, nz + side * 5.6);
+      people(s0 + 12, s1 - 12, nz + side * 4, 11, q9 * 13 + 1);
+      if (S.name === 'Balerno') sigBox(s1 + 26, 8.5); else if (S.name !== 'Juniper Green') sigBox(s0 - 22, nz + side * 7);
+      signal(s0 - 150, -3.0); signal(s1 + 90, 3.2, -1);
     } else {
-      platform(s0, s1, () => 0, -1);
-      platform(s0, s1, () => 3.65, 1);
-      building(S.s, -9.2, 26, 7, 5, { canopy: 3.4, face: 1 });
-      building(S.s + 20, 12.85, 18, 6, 4.4, { canopy: 3.2, face: -1 });
-      board(s0 + 14, -5.2, S.name); board(s1 - 14, 8.9, S.name);
-      sigBox(s1 + 30, -8);
-      signal(s0 - 160, -2.6); signal(s1 + 90, 6.3, -1);
+      platform(s0, s1, () => 0, -1); platform(s0, s1, () => 3.65, 1);
+      building(S.s, -9.2, 24, 5.6, 4, { canopy: 2.8, face: 1, wall: timberM, wood: true }); building(S.s + 20, 12.85, 15, 4.6, 3.4, { canopy: 2.4, face: -1, wall: timberM, wood: true });
+      board(s0 + 14, -5.2, S.name); board(s1 - 14, 8.9, S.name); people(s0 + 12, s1 - 12, -4, 12, q9 * 17 + 3); people(s0 + 12, s1 - 12, 7.6, 9, q9 * 19 + 5); for (const t of [0.15, 0.4, 0.8]) { lamp(s0 + S.len * t, -5.6); lamp(s0 + S.len * t, 9.2); }
+      sigBox(s1 + 30, -8); signal(s0 - 160, -2.6); signal(s1 + 90, 6.3, -1);
     }
   });
   // junction signals and box
@@ -300,18 +328,19 @@ export function buildRailway(scene, D, path, renderer) {
 
   // ---- Princes Street terminus
   const tf = ENDS;
-  const lanes = [[-20.5, 3.9], [-5.0, 6.9], [7.3, 4.2], [21.3, 3.5]];
+  const lanes = [[-18.4, 8.4], [-4.4, 5.6], [9.6, 8.4], [24.6, 7.6]];
+  lanes.forEach(([c, w], k) => { people(tf - 200, tf - 5, c, 34, 200 + k * 9); });
   lanes.forEach(([c, w]) => {
     const prof = [[c - w / 2, -1], [c - w / 2, 0.95], [c + w / 2, 0.95], [c + w / 2, -1]];
-    add(sweep(path, tf - 270, tf + 3, 2, prof), platM);
+    add(sweep(path, tf - 212, tf + 3, 2, prof), platM);
   });
   // concourse slab beyond buffers
-  add(sweep(path, tf + 2, tf + 30, 2, [[-30, -1], [-30, 0.95], [26, 0.95], [26, -1]]), new THREE.MeshStandardMaterial({ color: 0x9a9384, roughness: 0.9 }));
+  add(sweep(path, tf + 2, tf + 30, 2, [[-33, -1], [-33, 0.95], [33, 0.95], [33, -1]]), new THREE.MeshStandardMaterial({ color: 0x9a9384, roughness: 0.9 }));
   // trainshed: ridge-and-furrow glazed roof on iron columns
-  const shedS0 = tf - 250, shedS1 = tf + 22;
-  const glassM = new THREE.MeshStandardMaterial({ color: 0x9fb0b6, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false });
-  const bays = [[-28, -14], [-14, 0], [0, 12], [12, 24]];
-  const eave = 9.5;
+  const shedS0 = tf - 178, shedS1 = tf + 40;
+  const glassM = new THREE.MeshStandardMaterial({ color: 0x8b9490, roughness: 0.28, metalness: 0.1, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
+  const bays = [[-33.5, -18.4], [-18.4, -4.4], [-4.4, 9.6], [9.6, 24.6], [24.6, 34]];
+  const eave = 10.5;
   bays.forEach(([a, b]) => {
     const m = (a + b) / 2;
     add(sweep(path, shedS0, shedS1, 3, [[a, eave], [m, eave + 4.2], [b, eave]], () => 0, { yFn: () => 0 }), glassM, false, false);
@@ -325,15 +354,15 @@ export function buildRailway(scene, D, path, renderer) {
     add(sweep(path, shedS0, shedS1, 3, [[m - 0.15, eave + 4.2], [m + 0.15, eave + 4.2]]), frameM, true, false);
   });
   // gutters/girders along each line of columns
-  [-28, -14, 0, 12, 24].forEach(c => {
+  [-33.5, -18.4, -4.4, 9.6, 24.6, 34].forEach(c => {
     add(sweep(path, shedS0, shedS1, 3, [[c - 0.4, eave - 1.0], [c - 0.4, eave], [c + 0.4, eave], [c + 0.4, eave - 1.0]]), frameM, true, false);
     for (let s = shedS0 + 4; s < shedS1; s += 12) {
-      if (c === 0 || c === 12) { path.at(s, c === 0 ? -5 : 7.3, o); } else path.at(s, c, o);
+      path.at(s, c, o);
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, eave, 8), frameM); col.position.set(o.x, o.y + eave / 2, o.z); col.castShadow = true; scene.add(col);
     }
   });
   // outer side walls
-  [-30, 26].forEach(c => add(sweep(path, shedS0, shedS1, 3, [[c, -1], [c, eave + 0.5]].map(p => p), () => 0), darkStoneM));
+  [-34, 34.5].forEach(c => add(sweep(path, shedS0, shedS1, 3, [[c, -1], [c, eave + 0.8]].map(p => p), () => 0), redStoneM));
 
   // ---- The Caledonian Hotel (1903): red sandstone L around the station's end
   const corner = new THREE.Vector3(...[0, 0, 0]);
@@ -346,15 +375,15 @@ export function buildRailway(scene, D, path, renderer) {
   const hotel = [];
   const hb = (cx, cz, w, d, h, rot) => hotel.push([cx, cz, w, d, h, rot]);
   // north range along Princes Street / Rutland St: runs west from the corner
-  const nW = 92, eW = 96, dep = 19;
-  const nCen = [corner.x - dirP.x * nW / 2 + dirL.x * dep / 2 + 4, corner.z - dirP.y * nW / 2 + dirL.y * dep / 2 + 4];
-  const eCen = [corner.x + dirL.x * eW / 2 - dirP.x * dep / 2 + 4, corner.z + dirL.y * eW / 2 - dirP.y * dep / 2 + 4];
-  const rotN = Math.atan2(dirP.y, dirP.x), rotE = Math.atan2(dirL.y, dirL.x);
+  const nW = 66, eW = 84, dep = 17; const rut = new THREE.Vector2(-0.54, 0.84);
+  const inR = new THREE.Vector2(rut.y, -rut.x), inL = new THREE.Vector2(-dirL.y, dirL.x);          // inward normals of the two legs
+  const nCen = [corner.x + rut.x * (nW / 2 + 8) + inR.x * dep / 2 * -1 * -1, corner.z + rut.y * (nW / 2 + 8) + inR.y * dep / 2], eCen = [corner.x + dirL.x * (eW / 2 + 6) + inL.x * dep / 2, corner.z + dirL.y * (eW / 2 + 6) + inL.y * dep / 2];
+  const rotN = Math.atan2(rut.y, rut.x), rotE = Math.atan2(dirL.y, dirL.x);
   hb(nCen[0], nCen[1], nW, dep, 27, rotN); hb(eCen[0], eCen[1], eW, dep, 27, rotE);
-  const cc = [corner.x - dirP.x * 12 + dirL.x * 12, corner.z - dirP.y * 12 + dirL.y * 12];
-  hb(cc[0], cc[1], 26, 26, 31, rotN);   // corner pavilion
+  const cc = [corner.x + 1, corner.z + 13];
+  hb(cc[0], cc[1], 25, 21, 31, Math.atan2(dirP.y, dirP.x));   // corner pavilion
   const hm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), hotelWall, hotel.length);
-  const red = new THREE.Color().setRGB(0.62, 0.33, 0.25, THREE.SRGBColorSpace);
+  const red = new THREE.Color().setRGB(0.62, 0.43, 0.35, THREE.SRGBColorSpace);
   const qq = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   hotel.forEach(([x, z, w, d, h, r], i) => {
     qq.setFromAxisAngle(up, -r); m4.compose(v3.set(x, gY - 3 + (h + 3) / 2, z), qq, new THREE.Vector3(w, h + 3, d));
@@ -363,31 +392,31 @@ export function buildRailway(scene, D, path, renderer) {
     const roof = new THREE.Mesh(gableGeo(true), slateM);
     roof.scale.set(w + 0.6, i === 2 ? 14 : 8, d + 0.6); roof.position.set(x, gY + h, z); roof.rotation.y = -r; roof.castShadow = true; scene.add(roof);
     if (i < 2) for (let k = 0; k < Math.floor(w / 6); k++) for (const sd of [-1, 1]) {
-      const dm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.6, 1.6), new THREE.MeshStandardMaterial({ color: 0x8c4636, roughness: 0.9 }));
+      const dm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.6, 1.6), redStoneM);
       const t = -w / 2 + 3 + k * 6, c = Math.cos(r), sn = Math.sin(r);
       dm.position.set(x + t * c - sd * (d / 2 - 2.2) * sn, gY + h + 2.2, z + t * sn + sd * (d / 2 - 2.2) * c); dm.rotation.y = -r; dm.castShadow = true; scene.add(dm);
     }
   });
   hm.castShadow = true; hm.receiveShadow = true; scene.add(hm);
   // corner cupola
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.8, 6, 12), new THREE.MeshStandardMaterial({ color: 0x8c4636, roughness: 0.9 }));
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.8, 6, 12), redStoneM);
   cup.position.set(cc[0], gY + 31 + 10, cc[1]); scene.add(cup);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(3.4, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4f7564, roughness: 0.5, metalness: 0.4 }));
   dome.position.set(cc[0], gY + 31 + 13, cc[1]); scene.add(dome);
   // station entrance arches facing the corner (dark recesses)
   for (let k = -1; k <= 1; k++) {
     const a = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 7), new THREE.MeshStandardMaterial({ color: 0x18140f }));
-    const c = Math.cos(rotN), sn = Math.sin(rotN);
+    const rp = Math.atan2(dirP.y, dirP.x), c = Math.cos(rp), sn = Math.sin(rp);
     a.position.set(cc[0] + (k * 6) * c - (-13.05) * sn * 0, gY + 3.5, cc[1] + (k * 6) * sn - 13.05);
-    a.position.set(cc[0] + k * 6 * c + 13.05 * sn, gY + 3.5, cc[1] + k * 6 * sn - 13.05 * c);
-    a.rotation.y = -rotN + Math.PI; scene.add(a);
+    a.position.set(cc[0] + k * 6 * c + 10.56 * sn, gY + 3.5, cc[1] + k * 6 * sn - 10.56 * c);
+    a.rotation.y = -rp + Math.PI; scene.add(a);
   }
   out.hotel = new THREE.Vector3(cc[0], gY + 20, cc[1]);
 
   // ---- Edinburgh Castle on its rock
   const [cx, cz] = D.castle;
   const top = getH(cx, cz);
-  const castleM = stoneMat([118, 112, 100], { seed: 31, soot: 0.35 });
+  const castleM = stoneMat([112, 100, 84], { seed: 31, soot: 0.35 });
   const castle = new THREE.Group();
   const TOPC = 130;
   // curtain walls along the crag edge
@@ -455,10 +484,10 @@ export function buildRailway(scene, D, path, renderer) {
       const s = new THREE.Mesh(new THREE.ConeGeometry(k ? 5 : 7.4, sh, 8), m); s.position.set(px, th - 2 + sh / 2, k ? pz : 0); s.rotation.y = Math.PI / 8; g.add(s);
     });
     g.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); g.position.set(x, y, z); g.rotation.y = 0.35; scene.add(g); }
-  spire(Lm.stcuthbert, [44, 20, 14], [8, 34], 18, 0.3);
-  spire(Lm.stjohn, [40, 16, 14], [9, 28], 0, 0.3);
-  spire(Lm.currie_kirk, [20, 9, 7], [5, 14], 7, 0.6, stoneM);
-  spire(Lm.colinton_kirk, [22, 10, 8], [5.5, 16], 9, 0.2, stoneM);
+  spire(Lm.stcuthbert, null, [8, 34], 18, 0.3);
+  spire(Lm.stjohn, null, [8, 26], 0, 0.3);
+  spire(Lm.currie_kirk, null, [5, 13], 6, 0.6);
+  spire(Lm.colinton_kirk, null, [5, 15], 8, 0.2);
   // Craiglockhart Hydropathic on its hill
   { const [x, z] = Lm.craiglockhart_hydro; const y = getH(x, z); const g = new THREE.Group();
     const b = new THREE.Mesh(new THREE.BoxGeometry(90, 24, 20), stoneM); b.position.y = 9; g.add(b);
@@ -511,10 +540,10 @@ export function buildRailway(scene, D, path, renderer) {
     C.forEach((c, i) => R.forEach(r => { const d = Math.hypot(c[0] - r[0], c[1] - r[2]); if (d < bd) { bd = d; best = i; } }));
     const cp = C.map(c => [c[0], D.canal_level, c[1]]);
     const cpath = new Path(cp, 8);
-    const sc = best * 8, half = 95;
+    const sc = best * 8, half = 78;
     let low = 1e9; for (let s = sc - half; s <= sc + half; s += 3) { cpath.at(s, 0, o); low = Math.min(low, getH(o.x, o.z)); }
-    arches(cpath, sc - half, sc + half, -5.5, 5.5, low - 3, 14, stoneM, scene, -0.3);
-    for (const c of [-5.6, 5.6]) add(sweep(cpath, sc - half, sc + half, 3, [[c - 0.3, -0.3], [c - 0.3, 1.3], [c + 0.3, 1.3], [c + 0.3, -0.3]]), ironM);
+    arches(cpath, sc - half, sc + half, -6.4, 6.4, low - 3, 19.5, stoneM, scene, -0.3);
+    for (const c of [-6.6, 6.6]) add(sweep(cpath, sc - half, sc + half, 3, [[c - 0.3, -0.3], [c - 0.3, 1.3], [c + 0.3, 1.3], [c + 0.3, -0.3]]), stoneM);
     out.aqueduct = cpath.at(sc, 0, {});
   }
 
@@ -531,13 +560,13 @@ export function buildRailway(scene, D, path, renderer) {
   // road overbridges (Lanark Road crosses the branch at Redhall)
   (D.road_bridges || []).forEach(rb => {
     path.at(rb.s, 0, o); const tY = o.y, cx = o.x, cz = o.z;
-    const [dx, dz] = rb.dir, half = 11;
+    const [dx, dz] = rb.dir, half = rb.s > J ? 13 : 11, bw = (rb.w || 8) / 2;
     let gy = 0; for (const k of [-1, 1]) gy = Math.max(gy, getH(cx + dx * half * k, cz + dz * half * k));
-    const deckY = Math.max(gy, tY + 7.2);
+    const deckY = Math.max(Math.min(gy, tY + 8.5), tY + 6.6);
     const rp = new Path([[cx - dx * half, deckY, cz - dz * half], [cx + dx * half, deckY, cz + dz * half]], 2 * half);
-    arches(rp, 1, 2 * half - 1, -4.2, 4.2, tY - 1.2, 2 * half - 2, stoneM, scene, -0.2);
-    for (const c of [-4.4, 4.4]) add(sweep(rp, 0, 2 * half, 2, [[c - 0.3, -0.3], [c - 0.3, 1.1], [c + 0.3, 1.1], [c + 0.3, -0.3]]), stoneM);
-    add(sweep(rp, 0, 2 * half, 2, [[-4.1, -0.25], [-4.1, 0.05], [4.1, 0.05], [4.1, -0.25]]), new THREE.MeshStandardMaterial({ color: 0x8f8470, roughness: 1 }), false);
+    arches(rp, 1, 2 * half - 1, -bw, bw, tY - 1.2, 2 * half - 2, stoneM, scene, -0.2);
+    for (const c of [-bw - 0.2, bw + 0.2]) add(sweep(rp, 0, 2 * half, 2, [[c - 0.3, -0.3], [c - 0.3, 1.1], [c + 0.3, 1.1], [c + 0.3, -0.3]]), stoneM);
+    add(sweep(rp, 0, 2 * half, 2, [[-bw, -0.25], [-bw, 0.05], [bw, 0.05], [bw, -0.25]]), new THREE.MeshStandardMaterial({ color: 0x8f8470, roughness: 1 }), false);
   });
 
   // ---- Colinton tunnel
@@ -545,7 +574,7 @@ export function buildRailway(scene, D, path, renderer) {
   for (let k = 0; k <= 16; k++) { const a = Math.PI * k / 16; bore.push([Math.cos(a) * 2.7, 3.6 + Math.sin(a) * 2.7]); }
   const boreProf = [[2.7, -1.2], ...bore, [-2.7, -1.2]];
   const tunT = tex(tunnelCanvas()); tunT.repeat.set(1, 1);
-  const tunM = new THREE.MeshStandardMaterial({ map: tunT, roughness: 0.95, side: THREE.DoubleSide, color: 0x8a8278 });
+  const tunM = surfaceMat('ashlar', [112, 100, 88], 2.2, { side: THREE.DoubleSide, soot: 0.9 });
   const tm = add(sweep(path, TUN[0] - 2, TUN[1] + 2, 1.5, boreProf, () => 0, { uScale: 3, vScale: 3 }), tunM, true, true);
   out.tunnelMat = tunM;
   for (const [s, dir] of [[TUN[0] + 6, 1], [TUN[1] - 6, -1]]) {
@@ -570,7 +599,7 @@ export function buildRailway(scene, D, path, renderer) {
   // ---- telegraph poles & wires
   const poles = [], wires = [];
   let lastTop = null;
-  for (let s = 20; s < ENDS - 280; s += 52) {
+  for (let s = 20; s < ENDS - 400; s += 52) {
     if (inTunnel(s) || inTunnel(s + 30) || inTunnel(s - 30)) { lastTop = null; continue; }
     const lat = s > J - 60 ? -6.4 : -4.6;
     path.at(s, lat, o);
@@ -596,20 +625,49 @@ export function buildRailway(scene, D, path, renderer) {
   const wg = new THREE.BufferGeometry().setFromPoints(wires);
   scene.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x2a2826, transparent: true, opacity: 0.55 })));
 
-  // ---- main line west towards Kingsknowe (static)
-  const mw = new Path(D.mainwest, 4);
-  out.mainwest = mw;
-  add(sweep(mw, 0, mw.len, 3, [[-6.55, -1.3], [-5.4, 0], [1.75, 0], [2.9, -1.3]]), ballastM, false);
-  const mwr = [];
-  for (const c of [-3.65 - 0.7525, -3.65 + 0.7525, -0.7525, 0.7525]) mwr.push(sweep(mw, 0, mw.len, 3, [[c - 0.04, 0.12], [c - 0.036, 0.29], [c + 0.036, 0.29], [c + 0.04, 0.12]]));
-  add(mergeGeometries(mwr), railSideM, false);
-  const sl2 = []; for (let s = 1; s < mw.len; s += 0.82) for (const c of [-3.65, 0]) sl2.push([s, c]);
-  const slm = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.13, 0.26), sleeperM, sl2.length);
-  sl2.forEach(([s, c], i) => { mw.at(s, c, o); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(o.tx, o.tz)); m4.compose(v3.set(o.x, o.y + 0.07, o.z), q, one); slm.setMatrixAt(i, m4); });
+  // ---- the other lines drawn on the map: Kingsknowe main line, the North British suburban line, Haymarket and Granton branches
+  const slp = [], dbl2 = (pts, step) => {
+    const mw = new Path(pts, step);
+    add(sweep(mw, 0, mw.len, 3, [[-6.55, -1.1], [-5.4, 0], [1.75, 0], [2.9, -1.1]], () => 0, { uScale: 2.5, vScale: 2.5 }), ballastM, false);
+    const g = []; for (const c of [-3.65 - 0.7525, -3.65 + 0.7525, -0.7525, 0.7525]) g.push(sweep(mw, 0, mw.len, 3, [[c - 0.04, 0.12], [c - 0.036, 0.29], [c + 0.036, 0.29], [c + 0.04, 0.12]]));
+    add(mergeGeometries(g), railSideM, false); for (let s = 1; s < mw.len; s += 0.82) for (const c of [-3.65, 0]) slp.push([mw, s, c]); return mw;
+  };
+  out.mainwest = dbl2(D.mainwest, 4); out.others = D.others.map(p => dbl2(p, 4));
+  // sidings: Slateford marshalling yard, Dalry sheds, Morrison Street depot
+  const inst = {}, sidG = [], sidR = [];
+  out.sidings = D.sidings.map((p, k) => {
+    const lv = path.at(nearestS(path, p[p.length >> 1][0], p[p.length >> 1][1]), 0, {}).y, sp = new Path(p.map(q => [q[0], lv, q[1]]), 6);
+    for (const c of [-0.7525, 0.7525]) { sidG.push(sweep(sp, 0, sp.len, 4, [[c - 0.036, 0.22], [c + 0.036, 0.22]])); sidR.push(sweep(sp, 0, sp.len, 4, [[c - 0.05, 0.02], [c - 0.036, 0.22], [c + 0.036, 0.22], [c + 0.05, 0.02]])); }
+    for (let s = 1; s < sp.len; s += 0.86) slp.push([sp, s, 0, -0.07]); return sp;
+  });
+  add(mergeGeometries(sidR), railSideM, false); add(mergeGeometries(sidG), railM, false);
+  const slm = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.13, 0.26), sleeperM, slp.length);
+  slp.forEach(([p, s, c, dy], i) => { p.at(s, c, o); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(o.tx, o.tz)); m4.compose(v3.set(o.x, o.y + 0.07 + (dy || 0), o.z), q, one); slm.setMatrixAt(i, m4); });
   slm.receiveShadow = true; scene.add(slm);
+
+  // ---- post-and-wire fences either side of the branch
+  const fp = [], fw = [];
+  for (const sd of [-1, 1]) { let last = null; for (let s = 30; s < J - 90; s += 4) {
+    if (inTunnel(s) || inTunnel(s + 14) || inTunnel(s - 14) || D.stations.some(S => Math.abs(S.s - s) < S.len / 2 + 30) || D.bridges.some(b => s > b.s0 - 12 && s < b.s1 + 12) || D.road_bridges.some(b => Math.abs(b.s - s) < 14)) { last = null; continue; }
+    path.at(s, sd * 8.6, o); const y = getH(o.x, o.z); if (Math.abs(y - o.y) > 9) { last = null; continue; }
+    fp.push([o.x, y, o.z, s * 1.7]); const p = [o.x, y, o.z]; if (last) for (const h of [0.45, 0.8, 1.12]) fw.push(new THREE.Vector3(last[0], last[1] + h, last[2]), new THREE.Vector3(p[0], p[1] + h, p[2])); last = p;
+  } }
+  const fpm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 1.35, 0.12).translate(0, 0.6, 0), new THREE.MeshStandardMaterial({ color: 0x6b6152, roughness: 0.95 }), fp.length);
+  fp.forEach(([x, y, z, a], i) => { q.setFromEuler(new THREE.Euler(Math.sin(a) * 0.05, a, Math.cos(a * 2) * 0.05)); fpm.setMatrixAt(i, m4.compose(v3.set(x, y, z), q, one)); }); fpm.castShadow = true; scene.add(fpm);
+  scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(fw), new THREE.LineBasicMaterial({ color: 0x4a453c, transparent: true, opacity: 0.4 })));
+
+  // ---- people
+  const bodyG = [new THREE.LatheGeometry([[0.2, 0], [0.17, 0.75], [0.24, 1.0], [0.25, 1.3], [0.09, 1.48]].map(p => new THREE.Vector2(...p)), 9), new THREE.LatheGeometry([[0.38, 0], [0.26, 0.6], [0.15, 0.95], [0.22, 1.25], [0.08, 1.42]].map(p => new THREE.Vector2(...p)), 9)];
+  const headG = new THREE.SphereGeometry(0.105, 8, 6).translate(0, 1.58, 0), hatG = [mergeGeometries([new THREE.CylinderGeometry(0.11, 0.12, 0.14, 9).translate(0, 1.72, 0), new THREE.CylinderGeometry(0.17, 0.17, 0.02, 10).translate(0, 1.65, 0)]), new THREE.CylinderGeometry(0.14, 0.27, 0.1, 10).translate(0, 1.67, 0)];
+  const cloth = [[0.035, 0.035, 0.045], [0.06, 0.05, 0.04], [0.045, 0.055, 0.075], [0.10, 0.085, 0.065], [0.16, 0.05, 0.05], [0.30, 0.28, 0.24], [0.07, 0.10, 0.08]], cM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), sk = new THREE.MeshStandardMaterial({ color: 0xc09070, roughness: 0.8 }), hc = new THREE.Color();
+  for (const w of [0, 1]) { const F = folk.filter(f => f[4] === w); if (!F.length) continue; const A = [new THREE.InstancedMesh(bodyG[w], cM, F.length), new THREE.InstancedMesh(headG, sk, F.length), new THREE.InstancedMesh(hatG[w], cM, F.length)];
+    F.forEach((f, i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), f[3]); const k = 0.93 + 0.12 * f[5]; m4.compose(v3.set(f[0], f[1], f[2]), q, new THREE.Vector3(k, k, k)); A.forEach(m => m.setMatrixAt(i, m4)); const c = cloth[Math.floor(f[5] * 997) % (w ? 7 : 4)]; A[0].setColorAt(i, hc.setRGB(...c)); const c2 = cloth[Math.floor(f[5] * 331) % (w ? 6 : 3)]; A[2].setColorAt(i, hc.setRGB(...c2)); });
+    A.forEach(m => { m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }); }
   mergeStatic(scene, startChildren);
   return out;
 }
+
+function nearestS(path, x, z) { let b = 0, bd = 1e18; for (let i = 0; i < path.n; i += 4) { const d = (path.x[i] - x) ** 2 + (path.z[i] - z) ** 2; if (d < bd) { bd = d; b = i; } } return b; }
 
 // stone arcade along a path (viaduct / aqueduct)
 function arches(path, s0, s1, wl, wr, bottom, span, mat, scene, topOff = -0.25) {

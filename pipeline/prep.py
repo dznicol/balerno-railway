@@ -60,51 +60,46 @@ def mos2w(P):
     P = np.asarray(P, float)
     return np.stack([(P[:, 0] / 4 + 192 - W / 2) * MPP, (P[:, 1] / 4 + 128 - H / 2) * MPP], 1)
 import sys; sys.path.insert(0, 'nls')
-from trace import LINE, MW as MWm
-rm = np.load('nls/river_mos.npy')[200:]
+import trace as TR
+# ---- correct the elevation model to the map's surveyed heights
+from scipy.interpolate import RBFInterpolator
+SP = mos2w([p for p, _ in TR.SPOTS]); SR = hz(SP) - np.array([f for _, f in TR.SPOTS]) * 0.3048
+yy, xx = np.mgrid[0:H, 0:W]
+sub = 8
+gx_, gy_ = np.meshgrid(np.arange(0, W, sub), np.arange(0, H, sub))
+gp = np.stack([(gx_.ravel() - W / 2) * MPP, (gy_.ravel() - H / 2) * MPP], 1)
+dn = cKDTree(SP).query(gp)[0]
+rb = RBFInterpolator(SP, SR - np.median(SR), kernel='linear', smoothing=40, neighbors=20)(gp)
+rb = np.clip(rb, -6, 9) * np.exp(-(dn / 700) ** 2) + np.median(SR)
+corr = nd.zoom(rb.reshape(gx_.shape), sub, order=1)[:H, :W]
+A -= corr
+print('spot-height error after correction: sd', round(float((hz(SP) - np.array([f for _, f in TR.SPOTS]) * 0.3048).std()), 2), 'm')
+from trace import MW as MWm
+FT = 0.3048
+rm = np.load('nls/river_mos.npy')[200:].astype(float)
 R = mos2w(rm)
+# width of the blue between the banks, from the map itself
+blue = np.load('nls/blue2.npy'); bdt = nd.distance_transform_edt(blue)
+rw0 = 2 * bdt[(rm[:, 1] // 2).astype(int), (rm[:, 0] // 2).astype(int)] * 2 * MPP / 4
+R0 = R.copy()
 R, rs = resample(R, 2.0); R = smooth(R, 4); R, rs = resample(R, 4.0); R = smooth(R, 1.5); R, rs = resample(R, 4.0)
+rwidth = nd.gaussian_filter1d(np.clip(nd.median_filter(rw0, 41)[cKDTree(R0).query(R)[1]], 6, 24), 4)
 rz = hz(R)
-# water level: monotonic downstream
 wl = np.minimum.accumulate(nd.gaussian_filter1d(rz, 6))
 wl = nd.gaussian_filter1d(wl, 3) - 0.6
-# the smoothed DEM sits high in the narrow valley at Balerno: drop the water a little there so the
-# railway can run in cutting under Lanark Road beside the river, as the OS map shows
-kb_ = int(np.argmin(np.linalg.norm(R - mos2w([(1520, 5530)])[0], axis=1)))
-dip = 3.5 * np.exp(-((np.arange(len(R)) - kb_) * 4.0 / 450) ** 2)
-wl = np.minimum.accumulate(wl - dip)
-rwidth = np.interp(rs, [0, 1500, 4000, rs[-1]], [6, 9, 12, 15])
 rtree = cKDTree(R)
 
-# ---------------- railway (traced) ----------------
+# ---------------- railway (snapped to the printed rails, see nls/snap.py) ----------------
 def nearest_idx(P, p):
     return int(np.argmin(np.linalg.norm(P - p, axis=1)))
-T = catmull(mos2w(LINE), 30)
-T, ts = resample(T, 2.0)
-T = smooth(T, 7)
-T, ts = resample(T, 2.0)
+T = mos2w(np.load('nls/line_snap.npy'))
+T, ts = resample(T, 2.0); T = smooth(T, 6); T, ts = resample(T, 2.0)
 rtan = np.gradient(R, axis=0); rtan /= np.linalg.norm(rtan, axis=1)[:, None]
 def side_info(T):
     dR, ri = rtree.query(T)
     rt = rtan[ri]; v = T - R[ri]
     sd = rt[:, 0] * v[:, 1] - rt[:, 1] * v[:, 0]
     return dR, ri, sd, np.stack([-rt[:, 1], rt[:, 0]], 1)
-S_J0 = float(ts[nearest_idx(T, mos2w([(5235, 2840)])[0])])
-for it in range(25):
-    dR, ri, sd, rn = side_info(T)
-    sg = np.sign(nd.gaussian_filter1d(sd, 30)); sg[sg == 0] = 1
-    flips = np.where(np.diff(sg) != 0)[0]
-    nf = np.zeros(len(T), bool)
-    for f in flips: nf[max(0, f - 14):f + 14] = True
-    need = rwidth[ri] / 2 + 7
-    m = (dR < need) & ~nf & (ts < S_J0 - 60) & (ts > 40)
-    if not m.any(): break
-    push = np.zeros(len(T)); push[m] = np.minimum(need[m] - dR[m], 1.5)
-    push = nd.gaussian_filter1d(push, 6) * 2.2
-    T = T + rn * (sg * push)[:, None]
-    T = smooth(T, 2)
-print('push iters', it)
-T, ts = resample(T, 2.0)
 L = ts[-1]
 def s_of(lat, lon):
     return float(ts[nearest_idx(T, to_world(lat, lon))])
@@ -118,50 +113,38 @@ nor = np.stack([-tan[:, 1], tan[:, 0]], 1)  # left-hand normal (x,z): rotate
 
 
 # ======================= vertical profile =======================
-_, ri = rtree.query(T)
 A_orig = A.copy()
-tz_ground = hz(T)
-branch = wl[ri] + 4.0
-branch = np.maximum(branch, nd.minimum_filter1d(tz_ground, 40) - 2.5)
-gs = nd.gaussian_filter1d(tz_ground, 40)
-def gat(s): return float(gs[min(int(s / 2), len(gs) - 1)])
-sV = sm(5520, 2650); sS = sm(5730, 2435); sM = sm(6483, 1717)
-sD = sm(6768, 1326); sP = L
-bj = float(nd.gaussian_filter1d(branch, 30)[int(S_JUNC / 2)])
-mk = [(S_JUNC, bj + 2), (sV, bj + 3), (sS + 60, bj + 2.5), (sM, gat(sM) - 3), (sD, gat(sD) - 2), (sP - 300, gat(sP - 300) - 1), (L, gat(sP - 300) - 1)]
-main = np.interp(ts, [k for k, _ in mk], [v for _, v in mk])
-w = np.clip((ts - (S_JUNC - 400)) / 400, 0, 1)
-prof = nd.gaussian_filter1d(branch, 30) * (1 - w) + main * w
-prof = nd.gaussian_filter1d(prof, 40)
-for it in range(4):
-    for i in range(1, len(prof)):
-        prof[i] = np.clip(prof[i], prof[i - 1] - 2 / 55, prof[i - 1] + 2 / 55)
-    for i in range(len(prof) - 2, -1, -1):
-        prof[i] = np.clip(prof[i], prof[i + 1] - 2 / 55, prof[i + 1] + 2 / 55)
-    prof = nd.gaussian_filter1d(prof, 15)
-
-# Balerno: the OS map shows the line in cutting through the station, passing under Lanark Road at the
-# platform's east end, with the ground falling away north-west towards Ravelrig. Follow the ground there.
-sBal = sm(1455, 5492); sLB = sm(1467, 5507)
-gsm = nd.gaussian_filter1d(tz_ground, 50)
-stn = float(np.interp(sLB, ts, tz_ground)) - 5.0          # rail ~5 m below the road (road raised over the bridge)
-west = np.minimum(gsm - 1.0, stn)
-newp = np.where(ts < sBal - 120, west, stn)
-wE = np.clip((ts - (sBal + 150)) / 1400, 0, 1)            # ease back into the valley profile by Currie
-prof = np.where(ts < sBal + 150, newp, stn * (1 - wE) + prof * wE)
-wW = np.clip((ts - (sBal - 260)) / 140, 0, 1)
-prof = np.where(ts < sBal + 150, west * (1 - wW) + stn * wW, prof)
-for it in range(3):
-    for i in range(1, len(prof)):
-        prof[i] = np.clip(prof[i], prof[i - 1] - 2 / 50, prof[i - 1] + 2 / 50)
-    for i in range(len(prof) - 2, -1, -1):
-        prof[i] = np.clip(prof[i], prof[i + 1] - 2 / 50, prof[i + 1] + 2 / 50)
-    prof = nd.gaussian_filter1d(prof, 8)
+key = [(sm(*p), f * FT) for p, f in TR.LEVELS]
+key = [(0.0, key[0][1] - key[0][0] / 71)] + key          # 1 in 71 down to Ravelrig (documented gradient)
+prof = np.interp(ts, [k for k, _ in key], [v for _, v in key])
+prof = nd.gaussian_filter1d(prof, 45, mode='nearest')
+print('steepest 1 in', round(1 / np.abs(np.gradient(prof, 2)).max()), 'levels', [(round(k), round(v, 1)) for k, v in key])
+sS = sm(5700, 2436); sM = sm(6456, 1728); sD = sm(6790, 1281); sLB = sm(1463, 5511)
+# the river must run under the line: hold the water below rail level near it, then step it down at the weirs
+dRT, ri = rtree.query(T)
+cap = np.full(len(R), 1e9)
+for d_, i_, p_ in zip(dRT, ri, prof):
+    if d_ < 60: cap[i_] = min(cap[i_], p_ - (4.0 if d_ < 14 else 2.6))
+wl = np.minimum.accumulate(np.minimum(wl, cap))
+wl = nd.gaussian_filter1d(wl, 25)
+wl = np.minimum(wl, cap + 0.5)
+# deepen the valley floor to the river: the elevation model fills the gorge in
+fillin = np.maximum(nd.gaussian_filter1d(rz, 6) - 0.6 - wl, 0)
+gq = np.stack([(xx.ravel() - W / 2) * MPP, (yy.ravel() - H / 2) * MPP], 1)
+d_, i_ = rtree.query(gq, distance_upper_bound=170); m_ = np.isfinite(d_)
+dv = np.zeros(gq.shape[0]); dv[m_] = nd.gaussian_filter1d(fillin, 12)[i_[m_]] * np.exp(-(d_[m_] / 62) ** 2)
+A -= nd.gaussian_filter(dv.reshape(H, W), 2)
+print('valley fill removed, max m', round(float(fillin.max()), 1))
+A_orig = A.copy()
+wi = sorted(int(rtree.query(M(*w))[1]) for w in TR.WEIRS)
+for k in wi:                                              # ponded water above each weir, a drop of 1.3 m at it
+    n = min(60, k); wl[k - n:k] += 1.3 * np.linspace(0, 1, n) ** 0.7
+weirs = [dict(x=float(R[k][0]), z=float(R[k][1]), w=float(rwidth[k]), top=float(wl[k - 1]), low=float(wl[k + 1]), dir=rtan[k].tolist()) for k in wi]
 stations = [
-    dict(name='Balerno', s=sLB - 14 - 50, len=100, side=1, kind='branch'),
-    dict(name='Currie', s=sm(2632, 5011), len=100, side=-1, kind='branch'),
-    dict(name='Juniper Green', s=sm(3905, 4330), len=100, side=1, kind='branch'),
-    dict(name='Colinton', s=sm(4983, 3935), len=100, side=-1, kind='branch'),
+    dict(name='Balerno', s=sLB - 12 - 50, len=100, side=1, kind='branch'),
+    dict(name='Currie', s=sm(2662, 5011), len=100, side=-1, kind='branch'),
+    dict(name='Juniper Green', s=sm(3885, 4354), len=100, side=-1, kind='branch'),
+    dict(name='Colinton', s=sm(5012, 3942), len=100, side=-1, kind='branch'),
     dict(name='Slateford', s=sS, len=150, side=0, kind='main'),
     dict(name='Merchiston', s=sM, len=150, side=0, kind='main'),
     dict(name='Dalry Road', s=sD, len=150, side=0, kind='main'),
@@ -176,8 +159,8 @@ prof = nd.gaussian_filter1d(prof, 4)
 
 # Colinton tunnel (~140 m) just beyond Colinton station
 sC = [st['s'] for st in stations if st['name'] == 'Colinton'][0]
-t0, t1 = sm(5050, 3862), sm(5068, 3800)
-TUN = [(t0 + t1) / 2 - max(70, (t1 - t0) / 2), (t0 + t1) / 2 + max(70, (t1 - t0) / 2)]
+t1 = sm(5092, 3801)                                      # north portal on the map; 150 yards long
+TUN = [t1 - 137.2, t1]
 # make sure there is real cover over the bore: raise the spur where the DEM is too smooth
 iT = (ts >= TUN[0] - 20) & (ts <= TUN[1] + 20)
 need = prof[iT] + 13 - hz(T[iT])
@@ -223,7 +206,7 @@ C = mos2w(np.load('nls/canal_mos.npy'))
 C, cs = resample(C, 4)
 C = smooth(C, 3); C, cs = resample(C, 4); C = smooth(C, 2); C, cs = resample(C, 4)
 cg = hz(C, A_orig)
-CL = float(np.percentile(cg, 55))
+CL = 242.5 * FT                                          # canal water level: towpath benchmarks 241.7-243.7 ft
 dd, ii = cKDTree(T).query(C)
 near = np.linalg.norm(C - M(5145, 2930), axis=1) < 120
 kx = int(np.argmin(np.where(near, dd, 1e9)))
@@ -232,10 +215,10 @@ CANAL_X = None
 if dd[kx] < 8:
     CANAL_X = float(ts[ii[kx]])
     # the Union Canal crosses OVER the branch on a small aqueduct: put the line in cutting beneath it
-    target = CL - 8.0
+    target = CL - 7.0
     k0 = ii[kx]
     print('prof at canal crossing', prof[k0], 'target', target)
-    dlt = prof[k0] - target
+    dlt = 0 * (prof[k0] - target)
     if dlt > 0:
         taper = np.clip(1 - np.abs(ts - CANAL_X - 0) / (dlt * 70 + 30), 0, 1)
         taper = np.clip(taper * 1.6, 0, 1)
@@ -266,86 +249,92 @@ aq = dRc < 45
 if CANAL_X is not None: aq |= np.abs(np.arange(len(C)) - kx) < 6
 print('canal level', CL, 'aqueduct pts', aq.sum())
 
-# ======================= carve =======================
-ys, xs = np.mgrid[0:H, 0:W]
-G = np.stack([(xs.ravel() - W / 2) * MPP, (ys.ravel() - H / 2) * MPP], 1)
-Af = A.ravel()
-inT = lambda s: (s > TUN[0] + 6) & (s < TUN[1] - 6)
+# ======================= carve (at twice the terrain resolution, 2.7 m cells) =======================
+Y = catmull(mos2w(TR.YARD), 20); Y, ys_ = resample(Y, 2); Y = smooth(Y, 3); Y, ys_ = resample(Y, 2)
+Y[0] = T[nearest_idx(T, Y[0])]; j0 = nearest_idx(T, Y[0])
+yz = np.full(len(Y), prof[j0]) + np.clip(ys_ - 40, 0, 200) / 300        # goods yard, very slightly uphill
+OT = []
+for P_ in TR.OTHER:
+    o = resample(smooth(catmull(mos2w(P_), 20), 8), 4)[0]; oz = nd.gaussian_filter1d(hz(o), 25)
+    OT.append((o, oz))
+S2 = 2; H2, W2, M2 = H * S2, W * S2, MPP / S2
+Af = nd.zoom(A, S2, order=1, grid_mode=False, mode='nearest')
+gyy, gxx = np.mgrid[0:H2, 0:W2]
+Af = nd.map_coordinates(A, [gyy / S2, gxx / S2], order=1, mode='nearest').astype(np.float64).ravel()
+rngn = np.random.default_rng(3)
+G = np.stack([(gxx.ravel() - W2 / 2) * M2, (gyy.ravel() - H2 / 2) * M2], 1)
+natural = Af.copy()
+def bandq(P, r):
+    t = cKDTree(P); lo_, hi_ = P.min(0) - r, P.max(0) + r
+    c = np.where((G[:, 0] > lo_[0]) & (G[:, 0] < hi_[0]) & (G[:, 1] > lo_[1]) & (G[:, 1] < hi_[1]))[0]
+    d, i = t.query(G[c], distance_upper_bound=r, workers=-1); m = np.isfinite(d)
+    return c[m], d[m], i[m]
+inT = lambda s: (s > TUN[0] + 4) & (s < TUN[1] - 4)
 def in_bridge(s):
     m = np.zeros_like(s, bool)
-    for b in bridges: m |= (s > b['s0'] + 4) & (s < b['s1'] - 4)
+    for b in bridges: m |= (s > b['s0'] + 3) & (s < b['s1'] - 3)
     return m
-d, i = ttree.query(G, distance_upper_bound=70)
-m = np.isfinite(d)
-d, i = d[m], i[m]
-s = ts[i]
-hw = np.where(s > S_JUNC - 80, 8.5, 4.8)
+SL = 0.66                                                              # cutting and bank slope, about 1 in 1.5
+def grade(c, d, z, hw, keep=None, nofill=None):
+    ex = np.maximum(d - hw, 0); cur = Af[c]; v = np.clip(cur, z - ex * SL, z + ex * SL)
+    if nofill is not None: v = np.where(nofill & (v > cur), cur, v)
+    if keep is not None: v = np.where(keep, cur, v)
+    Af[c] = v
+for o, oz in OT:
+    c, d, i = bandq(o, 50); grade(c, d, oz[i] - 0.9, 6.0)
+c, d, i = bandq(MW, 60); grade(c, d, mwz[i] - 0.9, 8.5)
+from skimage.draw import polygon2mask
+land = np.zeros((H2, W2), bool)
+for poly in TR.RAILLAND:
+    q = mos2w(poly); land |= polygon2mask((H2, W2), np.stack([q[:, 1] / M2 + H2 / 2, q[:, 0] / M2 + W2 / 2], 1))
+c = np.where(land.ravel())[0]; near = cKDTree(T).query(G[c], workers=-1)[1]; Af[c] = prof[near] - 0.12
+dl = nd.distance_transform_edt(~land, return_indices=True); e_ = (dl[0].ravel() * M2); c = np.where((e_ > 0) & (e_ < 30))[0]
+zz = (prof[cKDTree(T).query(G[c], workers=-1)[1]] - 0.12); Af[c] = np.clip(Af[c], zz - e_[c] * SL, zz + e_[c] * SL)
+c, d, i = bandq(T, 70); s = ts[i]
+hw = np.where(s > S_JUNC - 80, 6.2, 3.4)
+sdv = (G[c] - T[i]); lat = sdv[:, 0] * -tan[i][:, 1] + sdv[:, 1] * tan[i][:, 0]     # + = right of travel
 for st in stations:
-    near = np.abs(s - st['s']) < st['len'] / 2 + 15
-    hw = np.where(near, np.maximum(hw, 13 if st['kind'] != 'terminus' else 46), hw)
-hw = np.where(s < 260, np.maximum(hw, 22), hw)  # Balerno yard
-base = prof[i] - 0.9
-ex = np.maximum(d - hw, 0)
-lo = base - ex * 0.62; hi = base + ex * 0.62
-cur = Af[m]
-newv = np.clip(cur, lo, hi)
-# no fill under bridges, no cut in tunnel
-newv = np.where(in_bridge(s) & (newv > cur), cur, newv)
-newv = np.where(inT(s), cur, newv)
-Af[m] = newv
-# river
-rd, rii = rtree.query(G, distance_upper_bound=40)
-m = np.isfinite(rd); rd, rii = rd[m], rii[m]
-ww = rwidth[rii] / 2
-cur = Af[m]
-lvl = wl[rii]
-bank = (rd > ww - 0.5) & (rd < ww + 7)
-cur = np.where(bank, np.clip(cur, lvl + 0.35, lvl + 0.35 + (rd - ww) * 0.9), cur)
-inch = rd < ww + 1.5
-cur = np.where(inch, np.minimum(cur, lvl - 1.4 + np.clip(rd / ww, 0, 1) ** 2 * 1.1), cur)
-Af[m] = cur
-# canal
-ctree = cKDTree(C)
-cd, cii = ctree.query(G, distance_upper_bound=40)
-m = np.isfinite(cd); cd, cii = cd[m], cii[m]
-cur = Af[m]
-aqm = aq[cii]
-ex = np.maximum(cd - 10, 0)
-v = np.clip(cur, CL + 0.7 - ex * 0.6, CL + 0.7 + ex * 0.6)
-v = np.where(cd < 6.5, np.minimum(v, CL - 1.4), v)
-v = np.where(aqm & (v > cur), cur, v)
-Af[m] = v
-A = Af.reshape(H, W)
-# re-carve track formation on top (canal may have touched it) except bridges
-d, i = ttree.query(G, distance_upper_bound=12)
-m = np.isfinite(d); s = ts[i[m]]
-ok = ~in_bridge(s) & ~inT(s)
-v = Af[m]
-v = np.where(ok, np.minimum(v, prof[i[m]] - 0.9 + np.maximum(d[m] - 4.5, 0) * 0.62), v)
-Af[m] = v
-A = Af.reshape(H, W)
-
-mtree = cKDTree(MW)
-d, i = mtree.query(G, distance_upper_bound=60)
-m = np.isfinite(d); d, i = d[m], i[m]
-base = mwz[i] - 0.9; ex = np.maximum(d - 8.5, 0)
-Af[m] = np.clip(Af[m], base - ex * 0.62, base + ex * 0.62)
-A = Af.reshape(H, W)
-# ---- Balerno goods yard: trailing spur running SW from the station
-YD = [(1530, 5513), (1497, 5509), (1468, 5516), (1442, 5532), (1416, 5566), (1386, 5610), (1352, 5660), (1312, 5718)]
-Y = catmull(mos2w(YD), 20); Y, ys_ = resample(Y, 2); Y = smooth(Y, 3); Y, ys_ = resample(Y, 2)
-Y[0] = T[nearest_idx(T, Y[0])]
-j0 = nearest_idx(T, Y[0])
-yz = np.full(len(Y), prof[j0]); yz = yz - np.clip(ys_ - 60, 0, None) / 400  # nearly level, slight fall
-dY, iY = cKDTree(Y).query(G, distance_upper_bound=60)
-m = np.isfinite(dY); d, i = dY[m], iY[m]
-hwY = np.where(ys_[i] > 50, 14.0, 5.0)
-base = yz[i] - 0.9; ex = np.maximum(d - hwY, 0)
-Af[m] = np.clip(Af[m], base - ex * 0.6, base + ex * 0.6)
-A = Af.reshape(H, W)
-np.save('A_final.npy', A)
+    k = np.abs(s - st['s']) < st['len'] / 2 + 12
+    if st['kind'] == 'branch': wside = np.where(lat * st['side'] > 0, 11.5, 3.4 if st['name'] != 'Currie' else 9.5)
+    elif st['kind'] == 'main': wside = 11.0
+    else: wside = 40.0
+    hw = np.where(k, np.maximum(hw, wside), hw)
+grade(c, d, prof[i] - 0.40, hw, keep=inT(s), nofill=in_bridge(s))
+c, d, i = bandq(Y, 60); grade(c, d, yz[i] - 0.22, np.where(ys_[i] > 45, 15.0, 3.5))
+# river channel
+c, rd, rii = bandq(R, 34); ww = rwidth[rii] / 2; lvl = wl[rii]; cur = Af[c]
+bank = (rd >= ww) & (rd < ww + 9)
+cur = np.where(bank, np.clip(cur, lvl + 0.25, lvl + 0.45 + (rd - ww) * 0.95), cur)
+cur = np.where(rd < ww, np.minimum(cur, lvl - 0.25 - 1.0 * (1 - np.clip(rd / ww, 0, 1) ** 2)), cur)
+Af[c] = cur
+# canal: embanked or cut at one level; on the aqueducts the ground is left alone
+c, cd, cii = bandq(C, 40); cur = Af[c]; aqm = aq[cii]; ex = np.maximum(cd - 9.5, 0)
+v = np.clip(cur, CL + 0.6 - ex * 0.6, CL + 0.6 + ex * 0.6); v = np.where(cd < 6.3, np.minimum(v, CL - 1.3), v)
+Af[c] = np.where(aqm & (v > cur), cur, v)
+# roads climb to their bridges over the line
+u_ = lambda p, q: (M(*q) - M(*p)) / np.linalg.norm(M(*q) - M(*p))
+for s_, dv, wd in [(sLB, u_((1430, 5525), (1500, 5498)), 9), (sm(5139, 2962), u_((5060, 3040), (5213, 2905)), 10), (sm(4964, 3979), u_((4950, 3968), (4990, 3985)), 7)]:
+    k = int(s_ / 2); o_ = T[k]; deck = prof[k] + 6.7; rel = G - o_; al = rel @ dv; la = np.abs(rel @ np.array([-dv[1], dv[0]])); c = np.where((np.abs(al) < 75) & (la < 16))[0]
+    f = np.clip((np.abs(al[c]) - 11) / 58, 0, 1); tgt = deck * (1 - f) + Af[c] * f; ex = np.maximum(la[c] - wd / 2 - 0.6, 0); dt_ = cKDTree(T).query(G[c])[0]
+    ok = (np.abs(al[c]) > 9.5) & (dt_ > 6.5); Af[c] = np.where(ok, np.maximum(Af[c], np.minimum(tgt - ex * 1.1, tgt)), Af[c])
+c, d, i = bandq(T, 14); s = ts[i]; ok = ~in_bridge(s) & ~inT(s)       # keep the formation clear under the aqueduct
+Af[c] = np.where(ok, np.minimum(Af[c], prof[i] - 0.40 + np.maximum(d - 3.4, 0) * SL), Af[c])
+A2 = Af.reshape(H2, W2)
+# gentle natural roughness away from engineered ground
+ch = np.abs(Af - natural).reshape(H2, W2) > 0.05
+nz_ = nd.gaussian_filter(rngn.standard_normal((H2, W2)), 3) * 3 * 0.10 + nd.gaussian_filter(rngn.standard_normal((H2, W2)), 9) * 9 * 0.22
+A2 = A2 + np.where(nd.binary_dilation(ch, iterations=2), 0, nz_)
+A = A2[::S2, ::S2]
+np.save('A_final.npy', A); np.save('A2.npy', A2.astype(np.float32))
 np.savez('stage2.npz', Y=Y, yz=yz, MW=MW, mwz=mwz, T=T, ts=ts, prof=prof, R=R, wl=wl, rwidth=rwidth, C=C, CL=CL, aq=aq)
-LANARK_X = sm(5137, 2968)
-lbB = (M(1500, 5492) - M(1430, 5525)); lbB = (lbB / np.linalg.norm(lbB)).tolist()
-lb_dir = (M(5213, 2900) - M(5033, 3113)); lb_dir = (lb_dir / np.linalg.norm(lb_dir)).tolist()
-json.dump(dict(road_bridges=[dict(s=sLB, dir=lbB, name='Lanark Road, Balerno'), dict(s=LANARK_X, dir=lb_dir, name='Lanark Road, Redhall')], stations=stations, bridges=bridges, TUN=TUN, CANAL_X=CANAL_X, S_JUNC=S_JUNC, L=L, MPP=MPP, W=W, H=H), open('stage2.json', 'w'))
+LANARK_X = sm(5139, 2962)
+u = lambda p, q: ((M(*q) - M(*p)) / np.linalg.norm(M(*q) - M(*p))).tolist()
+rb = [dict(s=sLB, dir=u((1430, 5525), (1500, 5498)), w=9, name='Lanark Road, Balerno'), dict(s=LANARK_X, dir=u((5060, 3040), (5213, 2905)), w=10, name='Lanark Road, Redhall'),
+      dict(s=sm(4964, 3979), dir=u((4950, 3968), (4990, 3985)), w=7, name='Bridge Road, Colinton'),
+      dict(s=sm(6387, 1818), dir=u((6370, 1800), (6400, 1832)), w=8, name='Shandon Place'), dict(s=sm(6515, 1645), dir=u((6500, 1640), (6545, 1690)), w=12, name='Harrison Road'),
+      dict(s=sm(6795, 1276), dir=u((6740, 1290), (6850, 1285)), w=12, name='Dundee Street'), dict(s=sm(7225, 880), dir=u((7205, 850), (7235, 925)), w=11, name='Grove Street'),
+      dict(s=sm(7299, 797), dir=u((7265, 780), (7340, 805)), w=22, name='Morrison Street')]
+sid = [[[round(float(a_), 1), round(float(b_), 1)] for a_, b_ in resample(smooth(catmull(mos2w(p), 12), 5), 6)[0]] for p in TR.SIDINGS]
+others = [[[round(float(p[0]), 1), round(float(z_), 2), round(float(p[1]), 1)] for p, z_ in zip(o, oz)] for o, oz in OT]
+json.dump(dict(weirs=weirs, road_bridges=rb, sidings=sid, others=others, stations=stations, bridges=bridges, TUN=TUN, CANAL_X=CANAL_X, S_JUNC=S_JUNC, L=L, MPP=MPP, W=W, H=H), open('stage2.json', 'w'))
+print('done')

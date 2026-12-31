@@ -13,3 +13,4 @@ pipeline/nls/*.npy
 pipeline/nls/*.npz
 pipeline/stage2.json
 pipeline/hs.png
+pipeline/nls/z18/

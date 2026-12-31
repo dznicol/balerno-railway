@@ -109,20 +109,20 @@ export function buildTank(num = '1') {
   man(0.85, -0.6, -0.12); const fireman = man(-0.55, -1.2, 0.05);
   // wheels
   const wheels = [];
-  for (const [z, r, n] of [[3.05, 0.76, 16], [0.45, 0.76, 16], [-2.75, 0.48, 10], [-3.95, 0.48, 10]]) {
+  for (const [z, r, n] of [[3.05, 0.686, 14], [0.45, 0.686, 14], [-2.75, 0.45, 9], [-3.95, 0.45, 9]]) {
     const ws = wheelset(r, n); ws.position.set(0, r, z); root.add(ws); wheels.push({ g: ws, r });
   }
   // coupling rods (outside cranks)
   const rods = [];
   for (const sx of [-1, 1]) {
-    const rod = mesh(box(0.05, 0.11, 2.75), MAT.steel, sx * 0.86, 0.76, 1.75); root.add(rod);
+    const rod = mesh(box(0.05, 0.11, 2.75), MAT.steel, sx * 0.86, 0.686, 1.75); root.add(rod);
     rods.push({ m: rod, ph: sx > 0 ? 0 : Math.PI / 2 });
     for (const z of [3.05, 0.45]) { const pin = mesh(cylX(0.06, 0.12, 10), MAT.steel, sx * 0.83, 0, z); rod.userData.pins = rod.userData.pins || []; }
   }
   // firebox glow light in the cab
-  const glow = new THREE.PointLight(0xff8a3a, 0, 9, 1.6); glow.position.set(0, 2.1, -0.6); body.add(glow);
+  const glow = new THREE.PointLight(0xffa865, 0, 14, 1.5); glow.position.set(0, 2.1, -0.6); body.add(glow);
   const head = new THREE.SpotLight(0xffe0a0, 0, 60, 0.5, 0.7, 1.4); head.position.set(0, 1.5, 5.4); head.target.position.set(0, 1.0, 30); body.add(head); body.add(head.target);
-  return { root, len: 10.4, pivot: 3.3, wheels, rods, rodR: 0.28, rodY: 0.76, chimney: new THREE.Vector3(0, 4.0, 4.55), glow, fire, head, fireman, driverR: 0.76, kind: 'loco' };
+  return { root, len: 10.4, pivot: 3.3, wheels, rods, rodR: 0.28, rodY: 0.686, chimney: new THREE.Vector3(0, 4.0, 4.55), glow, fire, head, fireman, driverR: 0.686, kind: 'loco' };
 }
 
 // ------------------------------------------------------------ Caledonian 4-4-0 express engine with six-wheeled tender
@@ -177,14 +177,14 @@ export function buildCoach(kind = 'third', bogie = false) {
   const cls = kind === 'first' ? ['1'] : kind === 'compo' ? ['1', '1', '3', '3', '3'] : ['3'];
   const side = coachSide({ comps, cls, brake: kind === 'brake' });
   const sideM = new THREE.MeshStandardMaterial({ map: side, roughness: 0.35, metalness: 0.05 });
-  const sideR = sideM.clone(); sideR.map = side.clone(); sideR.map.repeat.x = -1; sideR.map.offset.x = 1; sideR.map.needsUpdate = true;
+  const sideR = sideM.clone(); sideR.map = side.clone(); 
   root.add(mesh(box(Wd, 2.1, L), [sideM, sideR, MAT.maroon, MAT.maroon, MAT.maroon, MAT.maroon], 0, 2.2, 0));
   const rg = new THREE.CylinderGeometry(2.4, 2.4, L + 0.15, 32, 1, true, -0.55, 1.1).rotateX(-Math.PI / 2);
   rg.translate(0, 3.25 - 2.4 * Math.cos(0.55) + 0.02, 0);
   root.add(mesh(rg, MAT.roof));
   const lampN = bogie ? 7 : (kind === 'brake' ? 4 : 5);
   for (let k = 0; k < lampN; k++) root.add(mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.18, 10), MAT.black, 0, 3.5, -L / 2 + (k + 0.5) * L / lampN));
-  if (kind === 'brake') { root.add(mesh(box(0.25, 0.9, 1.0), sideM, 1.35, 2.5, -L / 2 + 1.3)); root.add(mesh(box(0.25, 0.9, 1.0), sideM, -1.35, 2.5, -L / 2 + 1.3)); }
+  if (kind === 'brake') { for (const sx of [-1, 1]) { root.add(mesh(box(0.25, 0.9, 1.0), MAT.maroon, sx * 1.35, 2.5, -L / 2 + 1.3)); root.add(mesh(box(0.27, 0.42, 0.7), MAT.glass, sx * 1.352, 2.62, -L / 2 + 1.3)); } }
   root.add(mesh(box(2.3, 0.3, L), MAT.under, 0, 1.0, 0));
   for (const sx of [-1, 1]) { root.add(mesh(box(0.28, 0.05, L * 0.94), MAT.wood, sx * 1.38, 0.92, 0)); root.add(mesh(box(0.22, 0.05, L * 0.9), MAT.wood, sx * 1.42, 0.55, 0)); }
   for (const z of [L / 2 + 0.25, -L / 2 - 0.25]) for (const sx of [-1, 1]) { root.add(mesh(cylZ(0.08, 0.4, 10), MAT.black, sx * 0.87, 1.02, z)); root.add(mesh(cylZ(0.18, 0.05, 16), MAT.steel, sx * 0.87, 1.02, z + Math.sign(z) * 0.2)); }
@@ -213,6 +213,15 @@ export function buildWagon(label, col, van = false) {
   for (const z of [1.5, -1.5]) { const ws = wheelset(0.47, 8, 1.435, MAT.black); ws.position.set(0, 0.47, z); root.add(ws); wheels.push({ g: ws, r: 0.47 }); }
   for (const z of [2.95, -2.95]) for (const sx of [-1, 1]) root.add(mesh(cylZ(0.08, 0.4, 10), MAT.black, sx * 0.87, 1.0, z));
   return { root, len: 6.2, pivot: 1.5, wheels };
+}
+
+// a rake of parked wagons drawn with instancing: one draw call per material
+export function parkWagons(scene, vehicles, spots) {   // spots: [{ path, s, off, k }]
+  vehicles.forEach((v, k) => {
+    compact(v); v.wheels.forEach(w => { w.g.updateMatrixWorld(true); }); v.root.updateMatrixWorld(true); const S = spots.filter(q => q.k === k); if (!S.length) return;
+    const M4 = S.map(({ path, s, off }) => { const a = path.at(s + v.pivot, off, {}), b = path.at(s - v.pivot, off, {}); return new THREE.Matrix4().compose(new THREE.Vector3((a.x + b.x) / 2, (a.y + b.y) / 2 + 0.24, (a.z + b.z) / 2), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(a.x - b.x, a.z - b.z)), new THREE.Vector3(1, 1, 1)); });
+    v.root.traverse(o => { if (!o.isMesh) return; const im = new THREE.InstancedMesh(o.geometry, o.material, S.length), t = new THREE.Matrix4(); M4.forEach((m, i) => im.setMatrixAt(i, t.multiplyMatrices(m, o.matrixWorld))); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); });
+  });
 }
 
 // merge a vehicle's static parts by material (wheelsets and rods stay separate so they can move)
@@ -264,7 +273,7 @@ export class Train {
       v.root.rotation.x = -Math.atan2(a.y - b.y, Math.hypot(a.x - b.x, a.z - b.z));
       for (const w of v.wheels) w.g.rotation.x = travelled / w.r;
       if (v.rods) {
-        const ang = travelled / v.driverR || travelled / 0.76;
+        const ang = travelled / v.driverR;
         for (const r of v.rods) { const ph = ang + r.ph; r.m.position.y = v.rodY + v.rodR * Math.cos(ph); r.m.position.z = r.m.userData.z0 ?? (r.m.userData.z0 = r.m.position.z); r.m.position.z = r.m.userData.z0 + v.rodR * Math.sin(ph); }
       }
     }
@@ -282,13 +291,13 @@ export class Smoke {
     const g = new THREE.BufferGeometry();
     this.aPos = new THREE.BufferAttribute(this.p, 3); this.aSize = new THREE.BufferAttribute(new Float32Array(max), 1); this.aAlpha = new THREE.BufferAttribute(new Float32Array(max), 1); this.aShade = new THREE.BufferAttribute(this.shade, 1);
     [this.aPos, this.aSize, this.aAlpha, this.aShade].forEach(a => a.setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('position', this.aPos); g.setAttribute('aSize', this.aSize); g.setAttribute('aAlpha', this.aAlpha); g.setAttribute('aShade', this.aShade);
+    g.setAttribute('position', this.aPos); g.setAttribute('aSize', this.aSize); g.setAttribute('aAlpha', this.aAlpha); g.setAttribute('aShade', this.aShade); g.setAttribute('aRnd', new THREE.BufferAttribute(new Float32Array(max).map((_, i) => (i * 2.399) % 6.283), 1));
     this.mat = new THREE.ShaderMaterial({
       uniforms: { map: { value: smokeSprite() }, uScale: { value: 800 }, uLight: { value: 1 }, uSun: { value: new THREE.Color(1, 0.95, 0.85) }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0.0002 } },
       vertexShader: `#include <common>
         #include <logdepthbuf_pars_vertex>
-        attribute float aSize; attribute float aAlpha; attribute float aShade; varying float vA; varying float vS; varying float vD; varying float vRot; uniform float uScale;
-        void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*mv; gl_PointSize = min(2048.0, aSize*uScale/max(0.5,-mv.z)); vA=aAlpha; vS=aShade; vD=-mv.z; vRot = fract(sin(dot(position.xz, vec2(12.9,78.2)))*437.5)*6.28;
+        attribute float aSize; attribute float aAlpha; attribute float aShade; varying float vA; varying float vS; varying float vD; varying float vRot; uniform float uScale; attribute float aRnd;
+        void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*mv; gl_PointSize = min(2048.0, aSize*uScale/max(0.5,-mv.z)); vA=aAlpha; vS=aShade; vD=-mv.z; vRot = aRnd;
         #include <logdepthbuf_vertex>
         }`,
       fragmentShader: `#include <logdepthbuf_pars_fragment>
@@ -297,7 +306,7 @@ export class Smoke {
           #include <logdepthbuf_fragment>
           vec2 c = gl_PointCoord-0.5; float cs=cos(vRot), sn=sin(vRot); c = mat2(cs,-sn,sn,cs)*c; float a = texture2D(map, c+0.5).a*vA*smoothstep(2.0, 9.0, vD); if(a<0.004) discard;
           float lit = 0.62 + 0.38*clamp(0.5 - c.y*1.2, 0.0, 1.0);
-          vec3 col = mix(vec3(0.16,0.15,0.15), vec3(0.93,0.93,0.92), vS) * lit * uSun * uLight;
+          vec3 col = mix(vec3(0.16,0.15,0.15), vec3(1.55,1.55,1.55), vS) * lit * uSun * uLight;
           float f = 1.0 - exp(-fogDensity*fogDensity*vD*vD); col = mix(col, fogColor, f);
           gl_FragColor = vec4(col, a); }`,
       transparent: true, depthWrite: false,

@@ -1,16 +1,17 @@
 import * as THREE from 'three';
-import { Sky } from 'three/addons/objects/Sky.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { patchShaders, makeSky, Sunlight, Film, SUN, ATMO } from './film.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { initHeights, getH, Terrain, makeWater, Trees, makeBuildings } from './world.js';
+import { initHeights, getH, Terrain, makeWater, Trees, makeBuildings, readBin, SURF } from './world.js';
 import { Path, buildRailway } from './rail.js';
-import { buildTank, buildCoach, buildWagon, buildExpress, buildTender, Train, Smoke } from './trains.js';
+import { buildTank, buildCoach, buildWagon, buildExpress, buildTender, parkWagons, Train, Smoke } from './trains.js';
 import { Sound } from './audio.js';
 
 {
 const $ = (id) => document.getElementById(id);
 const status = $('status'), barI = document.querySelector('#bar i');
 let received = 0;
-const TOTAL_GUESS = 6.85e6;
+const TOTAL_GUESS = 31e6;
 const tick = () => { barI.style.width = Math.min(98, received / TOTAL_GUESS * 100) + '%'; status.textContent = `Loading the valley… ${(received / 1e6).toFixed(1)} MB`; };
 async function fetchBytes(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
@@ -22,69 +23,67 @@ async function fetchBytes(url) {
 const asJSON = (b) => JSON.parse(new TextDecoder().decode(b));
 async function asImage(b, type) { return await createImageBitmap(new Blob([b], { type }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }
 
+const Q = new URLSearchParams(location.search), RENDER = Q.has('render');
 async function boot() {
-  const [hB, aB, sB, tB, bB] = await Promise.all(['data/height.png', 'data/albedo.jpg', 'data/scene.json', 'data/trees.json', 'data/buildings.json'].map(fetchBytes));
+  const [hB, aB, pB, sB, tB, bB, fB] = await Promise.all(['data/height.png', 'data/albedo.jpg', 'data/splat.png', 'data/scene.json', 'data/trees.bin', 'data/buildings.bin', 'data/far.json'].map(fetchBytes));
   status.textContent = 'Building the world…'; barI.style.width = '99%';
   await new Promise(r => setTimeout(r, 30));
-  const D = asJSON(sB), treesL = asJSON(tB), bldL = asJSON(bB);
-  const himg = await asImage(hB, 'image/png'), aimg = await asImage(aB, 'image/jpeg');
+  const TL = new THREE.TextureLoader(), means = await (await fetch('assets/tex/means.json')).json(), kinds = await (await fetch('assets/trees/trees.json')).json();
+  const T = async (u, srgb) => { const t = await TL.loadAsync(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+  await Promise.all(Object.keys(means).map(async k => { const [c, n] = await Promise.all([T(`assets/tex/${k}_c.jpg`), T(`assets/tex/${k}_n.jpg`)]); SURF[k] = { c, n, mean: { value: 0 } }; SURF[k].mean = new THREE.Vector3(...means[k]); }));
+  await Promise.all(Object.keys(kinds).map(async k => { const [c, n] = await Promise.all([T(`assets/trees/${k}_c.webp`), T(`assets/trees/${k}_n.webp`)]); c.wrapS = c.wrapT = n.wrapS = n.wrapT = THREE.ClampToEdgeWrapping; Object.assign(kinds[k], { c, n }); }));
+  const hdr = await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync('assets/sky.hdr'); await document.fonts.ready;
+  const D = asJSON(sB), himg = await asImage(hB, 'image/png'), aimg = await asImage(aB, 'image/jpeg'), pimg = await asImage(pB, 'image/png');
   initHeights(himg, D);
-  start(D, aimg, treesL, bldL);
+  start(D, aimg, pimg, new Float32Array(tB.slice().buffer), readBin(bB), asJSON(fB), kinds, hdr);
 }
 
-function start(D, aimg, treesL, bldL) {
+function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
+  { const tp = [], T = D.tunnel, n = 12; for (let k = 0; k <= n; k++) { const ss = T[0] + (T[1] - T[0]) * k / n, i = Math.min(D.track.length - 2, Math.floor(ss / 4)), f = ss / 4 - i, a = D.track[i], b = D.track[i + 1]; tp.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, Math.min(1, Math.min(k, n - k) / 2)]); } patchShaders(tp); }
   const canvas = $('view');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: RENDER });
+  renderer.setPixelRatio(RENDER ? +(Q.get('scale') || 1) : Math.min(devicePixelRatio, 1.5));
   renderer.setSize(innerWidth, innerHeight);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.62;
+  renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.4, 32000);
+  const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.5, 30000);
 
-  // ---- sky, sun, haze: a bright summer afternoon, the sun in the south-west
-  const sky = new Sky(); sky.scale.setScalar(30000);
-  const su = sky.material.uniforms;
-  su.turbidity.value = 5.5; su.rayleigh.value = 1.9; su.mieCoefficient.value = 0.006; su.mieDirectionalG.value = 0.82;
-  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 36), THREE.MathUtils.degToRad(215));
-  su.sunPosition.value.copy(sunDir);
-  scene.add(sky);
-  const pm = new THREE.PMREMGenerator(renderer);
-  const skyScene = new THREE.Scene(); const sky2 = sky.clone(); skyScene.add(sky2);
-  const env = pm.fromScene(skyScene, 0.02).texture;
-  const hazeCol = new THREE.Color(0.66, 0.71, 0.76);
-  scene.fog = new THREE.FogExp2(hazeCol.clone(), 0.00017);
-  const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
-  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
-  sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.5;
-  scene.add(sun, sun.target);
-  const hemi = new THREE.HemisphereLight(0xbcd2ec, 0x4f4a38, 1.05); scene.add(hemi);
+  // ---- a real sky, its sun in the west-south-west; the same sky lights the shadows and shows in windows and water
+  const sky = makeSky(hdr); const pm = new THREE.PMREMGenerator(renderer), skyScene = new THREE.Scene(); skyScene.add(sky); const env = pm.fromScene(skyScene, 0.01, 0.1, 1000).texture; scene.add(sky);
+  scene.environment = env;
+  scene.fog = new THREE.FogExp2(ATMO.uHaze.value.clone(), 0.000105);
+  const sun = new Sunlight(scene, RENDER ? 6144 : 4096);
+  const hemi = new THREE.HemisphereLight(0xbfd4f0, 0x8a7f58, 0.8); scene.add(hemi);
+  const film = new Film(renderer, scene, camera, { samples: RENDER ? 0 : 4 });
 
   // ---- world
-  const albedo = new THREE.Texture(aimg); albedo.needsUpdate = true;
-  const terrain = new Terrain(scene, albedo, renderer);
+  const albedo = new THREE.Texture(aimg), splat = new THREE.Texture(pimg); albedo.needsUpdate = splat.needsUpdate = true;
+  const terrain = new Terrain(scene, albedo, splat, SURF, renderer);
   const water = makeWater(scene, D, env);
   const path = new Path(D.track, D.track_step);
   const rail = buildRailway(scene, D, path, renderer);
-  makeBuildings(scene, bldL);
-  const smoke = new Smoke(scene, 5000);
+  makeBuildings(scene, bld, far);
+  const smoke = new Smoke(scene, 7000);
   const sound = new Sound();
 
   // ---- trains
-  const loco = buildTank('92');
-  const consist = [loco, buildCoach('brake'), buildCoach('third'), buildCoach('compo'), buildCoach('third'), buildCoach('brake')];
+  const loco = buildTank('104');                 // McIntosh's 104 class 'Balerno tank' of 1899, 4 ft 6 in wheels
+  const consist = [loco, buildCoach('brake'), buildCoach('third'), buildCoach('compo'), buildCoach('third'), buildCoach('third'), buildCoach('brake')];   // six four-wheelers made the usual set
   const train = new Train(scene, path, consist);
   const ST = Object.fromEntries(D.stations.map(s => [s.name, s]));
-  // goods wagons at Balerno
-  const wag = [['C R', '#6b6f73'], ['C R', '#6b6f73'], ['COAL', '#7a2b20'], ['C R', '#6b6f73'], ['LIME', '#9a9a8a'], ['COAL', '#3c3c3a']].map(([l, c]) => buildWagon(l, c));
-  const yp = rail.yard;
-  new Train(scene, yp, wag, { off: 9 }).place(yp.len - 36, 0);
-  new Train(scene, yp, [buildWagon('C R', '#5d4a3a', true), buildWagon('C R', '#5d4a3a', true)], { off: -4.5 }).place(yp.len * 0.62 + 10, 0);
-  new Train(scene, yp, [buildWagon('COAL', '#3c3c3a'), buildWagon('C R', '#6b6f73'), buildWagon('C R', '#6b6f73')], { off: 4.5 }).place(yp.len - 20, 0);
+  // goods stock: Balerno yard and the sidings
+  const wk = [['C R', '#5c5f61'], ['COAL', '#5a2a22'], ['C R', '#5c5f61', true], ['N B R', '#6d6a60'], ['KINLEITH', '#4a4f3c'], ['C R', '#4f3a2c', true]].map(a => buildWagon(...a)), yp = rail.yard, spots = [];
+  const rake = (path, s0, s1, off, seed, gap = 0.12) => { let k = seed, s = s0; while (s < s1 - 3) { const v = Math.abs(Math.sin(k++ * 57.3 + seed)); if (v < gap) { s += 14 + 30 * v; continue; } spots.push({ path, s: s + 3, off, k: Math.floor(v * 599) % wk.length }); s += 6.2; } };
+  rake(yp, 100, yp.len - 16, 4.5, 3); rake(yp, 130, yp.len - 32, 9, 8); rake(yp, 95, yp.len * 0.55, -4.5, 12, 0.3);
+  rail.sidings.forEach((p, k) => rake(p, 4, p.len - 8, 0, 20 + k * 7, k % 3 ? 0.16 : 0.55));
+  parkWagons(scene, wk, spots);
   // stabled stock at Princes Street
   const ENDS = rail.ENDS;
-  new Train(scene, path, [buildCoach('third', true), buildCoach('first', true), buildCoach('third', true), buildCoach('brake', true)], { off: -17 }).place(ENDS - 1.5, 0);
-  new Train(scene, path, [buildTank('419')], { off: -24 }).place(ENDS - 1.5, 0);
+  new Train(scene, path, [buildCoach('third', true), buildCoach('first', true), buildCoach('third', true), buildCoach('brake', true)], { off: -12.6 }).place(ENDS - 1.5, 0);
+  new Train(scene, path, [buildCoach('brake', true), buildCoach('compo', true), buildCoach('third', true), buildCoach('third', true), buildCoach('brake', true)], { off: 19.2 }).place(ENDS - 1.5, 0);
+  new Train(scene, path, [buildCoach('brake'), buildCoach('third'), buildCoach('third'), buildCoach('compo'), buildCoach('brake')], { off: -24.2 }).place(ENDS - 1.5, 0);
+  new Train(scene, path, [buildTank('419')], { off: 15.4 }).place(ENDS - 60, 0);
   // westbound express on the other main-line track
   const ex = buildExpress('766');
   const express = new Train(scene, path, [ex, buildTender(), ...['brake', 'third', 'first', 'compo', 'third', 'brake'].map(k => buildCoach(k, true))], { dir: -1, off: 3.65 });
@@ -125,51 +124,62 @@ function start(D, aimg, treesL, bldL) {
   // ---- camera shots
   const P = (ss, off = 0) => path.at(ss, off, {});
   const V = (o, dy = 0) => new THREE.Vector3(o.x, o.y + dy, o.z);
-  const head = () => cur.s;
+  const cur = { s: sStart, v: 0 }, head = () => cur.s;
   const rotAround = (o, ang, dist) => { const c = Math.cos(ang), sn = Math.sin(ang); return new THREE.Vector3(o.x + (o.tx * c - o.rx * sn) * dist, o.y, o.z + (o.tz * c - o.rz * sn) * dist); };
   const riverPt = (() => { const R = D.river; return (x, z) => { let b = R[0], bd = 1e18; for (const r of R) { const d = (r[0] - x) ** 2 + (r[2] - z) ** 2; if (d < bd) { bd = d; b = r; } } return b; }; })();
   const via = D.bridges.find(b => b.s1 - b.s0 > 200) || D.bridges[D.bridges.length - 1];
-  const viaMid = P((via.s0 + via.s1) / 2);
+  const viaMidS = (via.s0 + via.s1) / 2, viaMid = P(viaMidS);
   const viaRiver = riverPt(viaMid.x, viaMid.z);
-  const slatefordCam = (() => { const o = P((via.s0 + via.s1) / 2 - 60, 190); return new THREE.Vector3(o.x, Math.max(getH(o.x, o.z), viaMid.y) + 55, o.z); })();
+  const at = (ss, off, dy, low = 2) => { const o = P(ss, off); return new THREE.Vector3(o.x, Math.max(getH(o.x, o.z) + low, o.y + dy), o.z); };
+  const slatefordCam = at((via.s0 + via.s1) / 2 + 58, -64, 5, 6);          // north-west side, over the river: the sun is on this face
   const exitPortal = P(TUN[1] - 6);
   const portalCam = (() => { const o = P(TUN[1] + 42, -7); return new THREE.Vector3(o.x, getH(o.x, o.z) + 2.6, o.z); })();
   const hotel = rail.hotel, castle = rail.castle;
-  const clearings = [[portalCam.x, portalCam.z, 22]];
-  for (let f = 0; f <= 1; f += 0.08) clearings.push([slatefordCam.x + (viaMid.x - slatefordCam.x) * f, slatefordCam.z + (viaMid.z - slatefordCam.z) * f, 32]);
-  const trees = new Trees(scene, treesL, clearings);
-
+  const L3 = THREE.MathUtils.lerp, CU = ST['Currie'].s, JG = ST['Juniper Green'].s, CO = ST['Colinton'].s, RB = D.road_bridges[1].s, look = (d, dy = 2) => V(P(head() + d), dy);
   const shots = [
-    { from: 0, name: 'Balerno', fn: (u) => { const f = P(head() - 6, 0); const ang = THREE.MathUtils.lerp(-2.4, -1.15, u), d = THREE.MathUtils.lerp(160, 26, u ** 0.8), h = THREE.MathUtils.lerp(85, 5, u ** 0.9); return [rotAround(f, ang, d).setY(f.y + h), V(f, 2.5)]; } },
-    { s: sStart + 60, fn: (u) => { const f = P(head() - 20); return [rotAround(f, -2.6 + u * 0.4, 70).setY(f.y + 26 + u * 20), V(P(head() + 60), 2)]; } },
-    { s: sStart + 900, fn: (u) => { const f = P(head() + 40); return [V(P(head() + 140 - u * 120, -180 + u * 40), 150 - u * 30), V(f, 0)]; } },
-    { s: ST['Currie'].s - 260, name: 'Currie', fn: (u) => { const f = P(head() - 8); return [V(P(head() + 6 - u * 30, -24), 5 + u * 5), V(f, 2)]; } },
-    { s: ST['Currie'].s + 200, fn: (u) => { const f = P(head()); return [V(P(head() + 150 - u * 30, 30 + u * 20), 55 - u * 10), V(f, 1)]; } },
-    { s: ST['Juniper Green'].s - 300, name: 'Juniper Green', fn: (u) => { const f = P(head() - 15); return [rotAround(f, 0.9 + u * 1.4, 70).setY(f.y + 30), V(f, 2)]; } },
-    { s: ST['Juniper Green'].s + 260, fn: (u) => { const f = P(head() + 200); return [V(P(head() - 120 + u * 60, 80), 230), V(f, -10)]; } },
-    { s: ST['Colinton'].s - 280, name: 'Colinton', fn: (u) => { const f = P(head() + 10); return [V(P(head() - 60 + u * 25, -14 + u * 12), 10 - u * 3), V(f, 2)]; } },
+    { from: 0, name: 'Balerno', fn: (u) => { const f = P(head() - 14, 0); const ang = L3(-2.5, -1.2, u), d = L3(190, 34, u ** 0.8), h = L3(105, 8, u ** 0.85); return [rotAround(f, ang, d).setY(f.y + h), V(f, 2.5)]; } },
+    { s: sStart + 60, fn: (u) => { const f = P(head() - 20); return [rotAround(f, -2.6 + u * 0.5, 75).setY(f.y + 24 + u * 26), V(P(head() + 50), 2)]; } },
+    { s: sStart + 560, cut: true, fn: () => [at(sStart + 905, 9.5, 2.4, 1.5), look(-12, 2.2)] },
+    { s: sStart + 960, fn: (u) => { const f = P(head() + 40); return [V(P(head() + 150 - u * 120, -190 + u * 40), 150 - u * 30), V(f, 0)]; } },
+    { s: CU - 270, name: 'Currie', cut: true, fn: () => [at(CU + 58, 5.6, 4.6), look(-6, 2)] },
+    { s: CU + 95, cut: true, fn: (u) => { const f = P(head() + 60, -30); return [V(P(head() - 90 + u * 30, 95 - u * 20), 78 - u * 14), V(f, 2)]; } },
+    { s: CU + 780, cut: true, fn: (u) => [V(P(head() + 34 - u * 12, -13), 3.4 + u * 2), look(-16, 2.2)] },
+    { s: JG - 330, name: 'Juniper Green', fn: (u) => { const f = P(head() - 15); return [rotAround(f, 0.7 + u * 1.3, 80).setY(f.y + 34), V(f, 2)]; } },
+    { s: JG + 130, cut: true, fn: (u) => { const f = P(head() + 200); return [V(P(head() - 120 + u * 60, -110), 190), V(f, -10)]; } },
+    { s: JG + 770, cut: true, fn: () => [at(JG + 905, -12, 3.6, 1.8), look(-10, 2.2)] },
+    { s: CO - 330, name: 'Colinton', cut: true, fn: () => [at(CO + 66, 7.5, 5.2, 2), look(-6, 2)] },
     { s: TUN[0] - 70, name: 'Colinton tunnel', fn: (u) => { const b = P(head() - 15.5); return [V(b, 4.85), V(P(head() + 30), 3.0)]; }, tunnel: true, blend: 1.4 },
-    { s: TUN[1] - 20, fn: (u) => [portalCam.clone(), V(P(Math.max(TUN[1] - 6, head() - 8)), 2.2)], cut: true },
-    { s: TUN[1] + 160, name: 'Colinton Dell', fn: (u) => { const f = P(head() - 10); return [V(P(head() + 90, 30 - u * 40), 32), V(f, 1)]; } },
-    { s: via.s0 - 480, name: 'Slateford', fn: (u) => [slatefordCam.clone(), new THREE.Vector3().lerpVectors(V(viaMid, -6), V(P(head() - 20), 0), 0.35 + 0.3 * u)], cut: true },
-    { s: via.s1 + 30, fn: (u) => { const f = P(head() - 10); return [V(P(head() - 60 + u * 140, 90), 60 + u * 80), V(f, 0)]; } },
-    { s: ST['Slateford'].s + 500, name: 'Edinburgh', fn: (u) => { const f = P(head()); const c = castle; return [V(P(head() - 150 + u * 50, -110), 160), new THREE.Vector3().lerpVectors(V(f, 0), c, 0.25 + u * 0.15)]; } },
-    { s: ST['Merchiston'].s + 120, fn: (u) => { const f = P(head() - 20); return [V(P(head() + 25, 18), 9), V(f, 2.5)]; } },
-    { s: ST['Dalry Road'].s - 60, name: 'Princes Street', fn: (u) => { const f = P(head() - 10); return [V(P(head() + 260 - u * 60, -70), 120 - u * 40), new THREE.Vector3().lerpVectors(V(f, 0), hotel, 0.15)]; } },
-    { s: ENDS - 300, fn: (u) => { const f = P(head() - 12); return [V(P(head() + 8, -3.5), 3.2), V(f, 2.6)]; } },
-    { t: tArrive + 3, fn: (u) => { const c = new THREE.Vector3().lerpVectors(hotel, castle, 0.3); const a = 2.2 + u * 1.2; return [new THREE.Vector3(c.x + Math.cos(a) * (230 + u * 160), c.y + 70 + u * 110, c.z + Math.sin(a) * (230 + u * 160)), c.clone().setY(c.y - 10)]; }, blend: 4 },
+    { s: TUN[1] - 20, fn: () => [portalCam.clone(), V(P(Math.max(TUN[1] - 6, head() - 8)), 2.2)], cut: true },
+    { s: TUN[1] + 150, name: 'Colinton Dell', cut: true, fn: (u) => { const f = P(head() - 10); return [V(P(head() + 110, -36 + u * 30), 40), V(f, 1)]; } },
+    { s: TUN[1] + 720, fn: (u) => { const f = P(head() + 20); return [V(P(head() - 80 + u * 40, 70), 62 - u * 16), V(f, 1)]; } },
+    { s: RB - 260, cut: true, fn: () => [at(RB - 62, -13, 8, 2), look(-8, 2)] },
+    { s: via.s0 - 330, name: 'Slateford', fn: (u) => [slatefordCam.clone(), new THREE.Vector3().lerpVectors(V(viaMid, 0), V(P(head() - 20), 0), 0.12 + 0.4 * u)], cut: true },
+    { s: via.s1 + 60, cut: true, fn: (u) => { const f = P(head() + 40, 20); return [V(P(head() - 90 + u * 120, -95), 62 + u * 40), V(f, 0)]; } },
+    { s: ST['Slateford'].s + 760, name: 'Edinburgh', fn: (u) => { const f = P(head()); const c = castle; return [V(P(head() - 170 + u * 50, -100), 120), new THREE.Vector3().lerpVectors(V(f, 0), c, 0.2 + u * 0.15)]; } },
+    { s: ST['Merchiston'].s + 90, cut: true, fn: () => { const f = P(head() - 20); return [V(P(head() + 25, -11), 7), V(f, 2.5)]; } },
+    { s: ST['Dalry Road'].s - 60, name: 'Princes Street', fn: (u) => { const f = P(head() - 10); return [V(P(head() + 260 - u * 90, -80), 120 - u * 50), new THREE.Vector3().lerpVectors(V(f, 0), hotel, 0.12)]; } },
+    { s: ENDS - 420, cut: true, fn: (u) => { const f = P(head() - 12); return [V(P(head() + 9, -3.6), 3.4), V(f, 2.6)]; } },
+    { t: tArrive + 5, cut: true, fn: (u) => { const a = 2.62 + u * 0.55, d = 175 + u * 190; return [new THREE.Vector3(hotel.x + Math.cos(a) * d, hotel.y + 34 + u * 62, hotel.z + Math.sin(a) * d), new THREE.Vector3().lerpVectors(hotel, castle, 0.10 + 0.30 * u).setY(hotel.y + 4 + u * 18)]; } },
   ];
   shots.forEach(sh => { sh.t0 = sh.t ?? (sh.s !== undefined ? timeAt(sh.s) : 0); });
   shots.forEach((sh, i) => { sh.t1 = i < shots.length - 1 ? shots[i + 1].t0 : END; });
+  // keep the camera's own path clear: fell anything within a few metres of the lens or right in front of it
+  const clearings = [], cl = {}; for (let f = 0; f <= 1; f += 0.1) for (const w of [-90, -45, 0, 45]) { const m = P(viaMidS + w); clearings.push([slatefordCam.x + (m.x - slatefordCam.x) * f, slatefordCam.z + (m.z - slatefordCam.z) * f, 6 + 9 * f]); } for (let tt = 0; tt < END; tt += 0.8) { const k = Math.max(0, shots.findLastIndex(q => q.t0 <= tt)), q = shots[k]; [cur.s] = stateAt(tt); const [a, b] = q.fn((tt - q.t0) / Math.max(0.01, q.t1 - q.t0)), d = b.clone().sub(a), l = d.length(); if (a.y - getH(a.x, a.z) > 45) continue;
+    for (let f = 0; f <= Math.min(l * 0.85, 70); f += 9) { const p = a.clone().addScaledVector(d, f / l); if (p.y - getH(p.x, p.z) > 26) continue; const key = `${Math.round(p.x / 5)},${Math.round(p.z / 5)}`; if (!cl[key]) { cl[key] = 1; clearings.push([p.x, p.z, f < 12 ? 9 : 6]); } } }
+  const cgrid = new Map(); clearings.forEach(c => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = `${Math.floor(c[0] / 12) + i},${Math.floor(c[1] / 12) + j}`; (cgrid.get(k) || cgrid.set(k, []).get(k)).push(c); } });
+  const kept = []; for (let i = 0; i < treesL.length; i += 4) { const x = treesL[i], z = treesL[i + 1], c = treesL[i + 3] > 6 ? null : cgrid.get(`${Math.floor(x / 12)},${Math.floor(z / 12)}`); if (treesL[i + 3] < 7 && D.stations.some(S => { const p = P(S.s); return S.kind === 'branch' && (p.x - x) ** 2 + (p.z - z) ** 2 < 62 * 62; })) continue; if (!c || !c.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < q[2] ** 2)) kept.push(x, z, treesL[i + 2], treesL[i + 3]); }
+  // rough grass and nettles along the lineside
+  for (let ss = 10; ss < J; ss += 0.055) { const v = Math.sin(ss * 127.1) * 43758.5, h = v - Math.floor(v), v2 = Math.sin(ss * 311.7) * 24634.6, g = v2 - Math.floor(v2), off = (g > 0.5 ? 1 : -1) * (3.9 + 13 * h * h); if (ss > TUN[0] - 4 && ss < TUN[1] + 4 || D.stations.some(S => Math.abs(S.s - ss) < S.len / 2 + 8 && Math.abs(off) < 14)) continue; const o = path.at(ss, off, {}); if (Math.abs(getH(o.x, o.z) - o.y) > 12) continue; const w = riverPt(o.x, o.z); if (Math.hypot(w[0] - o.x, w[2] - o.z) < w[3] / 2 + 1) continue; kept.push(o.x, o.z, (h * 7 % 1) > 0.965 ? 0.6 + 0.4 * g : 0.22 + 0.42 * ((g * 13) % 1), (h * 7 % 1) > 0.965 ? 9 : 8); }
+  const trees = new Trees(scene, new Float32Array(kept), kinds, [], SUN);
 
   const mi = (ss) => { const q = Math.round((ss - sStart) / 1609.34 * 4) / 4, w = Math.floor(q), f = ['', '¼', '½', '¾'][Math.round((q - w) * 4)]; return `Mile ${w || ''}${f}` || 'Mile 0'; };
   const captions = [
     { t: 0.5, when: 'Summer 1905', title: 'Balerno', text: 'The station sits in a cutting on a curve, with Lanark Road bridging the line at the end of the platform and the goods yard running off towards the river. Westward the line swung north and fell away to rejoin the main line at Ravelrig Junction.' },
-    { s: sStart + 1100, when: 'The Water of Leith', title: 'A line built for the mills', text: 'Paper, snuff, flour and leather mills lined the river. The branch opened in 1874 to carry their traffic, and passengers came with it.' },
-    { s: ST['Currie'].s - 250, when: mi(ST['Currie'].s), title: 'Currie', text: 'The line keeps to the valley floor, crossing the river on short girder bridges. Beyond the village it runs past the great Kinleith paper mill.' },
+    { s: sStart + 1100, when: 'The Water of Leith', title: 'A line built for the mills', text: 'Paper, snuff, flour and leather mills lined the river. Twenty-two of them stood between Slateford and Balerno. The branch opened in 1874 to carry their traffic, and passengers came with it.' },
+    { s: ST['Currie'].s - 250, when: mi(ST['Currie'].s), title: 'Currie', text: 'The largest station on the branch, with its only passing loop. Beyond the village the line runs past the great Kinleith paper mill.' },
     { s: ST['Juniper Green'].s - 280, when: mi(ST['Juniper Green'].s), title: 'Juniper Green', text: 'Mill workers’ cottages by the water, with newer villas for Edinburgh commuters up on the Lanark Road.' },
-    { s: ST['Colinton'].s - 270, when: mi(ST['Colinton'].s), title: 'Colinton', text: 'The station sits below the old village and Spylaw Mill. Short engines and short carriages suit the branch’s tight curves.' },
-    { s: TUN[0] - 60, when: 'Into the dark', title: 'Colinton tunnel', text: 'A short, curving bore under the village. Today it carries the Water of Leith Walkway and a mural of Robert Louis Stevenson’s “From a Railway Carriage”.' },
+    { s: ST['Colinton'].s - 270, when: mi(ST['Colinton'].s), title: 'Colinton', text: 'The station sits below the old village and Spylaw Mill. The Caledonian built a special class of small-wheeled tank engine for these gradients and curves: the ‘Balerno tanks’, or ‘Threepenny Bits’.' },
+    { s: TUN[0] - 60, when: 'Into the dark', title: 'Colinton tunnel', text: 'A curving bore, 150 yards long, under the village. Today it carries the Water of Leith Walkway and a mural of Robert Louis Stevenson’s “From a Railway Carriage”.' },
     { s: TUN[1] + 170, when: 'Colinton Dell', title: 'Through the gorge', text: 'The wooded dell past Katesmill and Redhall. The old trackbed is now the riverside walkway.' },
     { s: via.s0 - 470, when: 'Slateford', title: 'Aqueduct and viaduct', text: 'The branch passes under Lanark Road at Redhall and then under the Union Canal, joins the main line, and crosses the Caledonian viaduct beside the canal’s 1822 aqueduct.' },
     { s: ST['Slateford'].s + 520, when: 'West Edinburgh', title: 'Merchiston and Dalry', text: 'Into tenement Edinburgh: works chimneys at Fountainbridge, the Castle on its rock ahead, and expresses for Glasgow and the south on the other track.' },
@@ -207,7 +217,6 @@ function start(D, aimg, treesL, bldL) {
   const controls = new OrbitControls(camera, canvas); controls.enabled = false; controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 6; controls.maxDistance = 3000;
 
   // ---- frame loop
-  const cur = { s: sStart, v: 0 };
   const focusNow = new THREE.Vector3();
   const camPos = new THREE.Vector3(), camTgt = new THREE.Vector3();
   let first = true, lastChuff = null, capIdx = -1, lastClick = 0, millAcc = 0, prevT = -1, whistled = new Set();
@@ -221,10 +230,10 @@ function start(D, aimg, treesL, bldL) {
     const depth = Math.min(bs - TUN[0] - 6, TUN[1] - 6 - bs);
     return best < 16 && pos.y < o.y + 6.4 && pos.y > o.y - 2 ? Math.max(0, Math.min(1, (depth + 4) / 14)) : 0;
   };
-  let inside = 0;
+  let inside = 0, subK = 0, shot0 = 0; const EXPO = 0.80;
 
-  const RENDER = new URLSearchParams(location.search).has('render');
-  function frame() { step(Math.min(0.05, clock.getDelta())); requestAnimationFrame(frame); }
+  const SUB = +(Q.get('sub') || 4);
+  function frame() { const d = Math.min(0.05, clock.getDelta()); film.frame(1, () => step(d), EXPO * (1 + inside * 1.6), st.t); requestAnimationFrame(frame); }
   function step(rdt, tSet) {
     const dt = tSet !== undefined ? tSet - st.t : (st.playing ? rdt * st.speed : 0);
     st.t = Math.min(END, st.t + dt);
@@ -242,7 +251,7 @@ function start(D, aimg, treesL, bldL) {
     if (exOn) express.place(Math.min(se, ENDS + 900), -se);
 
     // camera
-    let sh = 0; while (sh < shots.length - 1 && st.t >= shots[sh + 1].t0) sh++;
+    let sh = 0; while (sh < shots.length - 1 && st.t >= shots[sh + 1].t0) sh++; if (subK > 0) sh = Math.min(sh, shot0); else shot0 = sh;      // never let a cut fall inside one exposure
     const A = shots[sh], u = THREE.MathUtils.clamp((st.t - A.t0) / Math.max(0.01, A.t1 - A.t0), 0, 1);
     let [p, q] = A.fn(u);
     const B = shots[sh + 1], bl = B ? (B.blend ?? 3.2) : 0;
@@ -250,7 +259,7 @@ function start(D, aimg, treesL, bldL) {
       const k = THREE.MathUtils.smoothstep(st.t, B.t0 - bl, B.t0);
       const [p2, q2] = B.fn(0); p.lerp(p2, k); q.lerp(q2, k);
     }
-    if (!A.tunnel) { const g = getH(p.x, p.z) + 2.2; if (p.y < g) p.y = g; }
+    if (!A.tunnel) { const g = getH(p.x, p.z) + 1.4; if (p.y < g) p.y = g; }
     focusNow.copy(q);
     if (st.cam === 'cine') {
       const jumpCut = first || Math.abs(st.t - prevT) > 1 || (A.cut && st.t - A.t0 < 0.05);
@@ -274,24 +283,22 @@ function start(D, aimg, treesL, bldL) {
     // lighting follows the view; tunnel darkness
     const ins = bore(camera.position);
     inside += (ins - inside) * Math.min(1, rdt * 4);
-    const f = st.cam === 'cine' ? camTgt : focusNow;
-    const span = THREE.MathUtils.clamp(camera.position.distanceTo(f) * 1.1, 140, 900);
-    const sc = sun.shadow.camera; sc.left = sc.bottom = -span; sc.right = sc.top = span; sc.near = 1; sc.far = 4000; sc.updateProjectionMatrix();
-    sun.target.position.copy(f); sun.position.copy(f).addScaledVector(sunDir, 1600); sun.target.updateMatrixWorld();
-    hemi.intensity = 1.05 * (1 - inside * 0.96);
-    renderer.toneMappingExposure = 0.62 + inside * 1.2;
-    const cityK = THREE.MathUtils.smoothstep(camera.position.x, 2000, 4200);
-    scene.fog.density = (0.00017 + cityK * 0.00012) * (1 - inside * 0.9);
-    scene.fog.color.copy(hazeCol).lerp(new THREE.Color(0.62, 0.62, 0.62), cityK * 0.35);
+    const f = st.cam === 'cine' ? camTgt : focusNow, dist = camera.position.distanceTo(f), fwd = tmp.copy(f).sub(camera.position).normalize();
+    const nearC = dist < 130 ? f.clone().lerp(camera.position, 0.25) : f.clone(), midC = camera.position.clone().addScaledVector(fwd, Math.min(dist, 330) * 0.9), farC = camera.position.clone().addScaledVector(fwd, 1900); midC.y = f.y; farC.y = f.y; nearC.y = Math.min(nearC.y, f.y + 20);
+    sun.update(subK, nearC, midC, farC, Math.min(110, Math.max(34, dist * 0.62)), dist > 160 ? 520 : 330);
+    camera.near = Math.min(3, Math.max(0.35, Math.min(dist * 0.02, (camera.position.y - getH(camera.position.x, camera.position.z)) * 0.08)));
+    const cityK = THREE.MathUtils.smoothstep(camera.position.x, 1500, 4200);
+    scene.fog.density = 0.000088 + cityK * 0.00010;                       // Auld Reekie's own haze
+    scene.fog.color.copy(ATMO.uHaze.value).lerp(new THREE.Color(0.86, 0.87, 0.88), cityK * 0.5);
     const trainInTunnel = s > TUN[0] && s - train.length < TUN[1] + 10;
-    loco.glow.intensity = (trainInTunnel ? 14 : 2) * (0.85 + 0.15 * Math.sin(st.t * 23) * Math.sin(st.t * 7));
-    loco.head.intensity = trainInTunnel ? 30 : 0;
-    smoke.mat.uniforms.uLight.value = 1 - inside * 0.75 + (trainInTunnel && inside > 0.5 ? 0.12 : 0);
+    loco.glow.intensity = (trainInTunnel ? 9 : 3) * (0.85 + 0.15 * Math.sin(st.t * 23) * Math.sin(st.t * 7));
+    loco.head.intensity = trainInTunnel ? 260 : 0;
+    smoke.mat.uniforms.uLight.value = 1.15 * (1 - inside * 0.93);
     smoke.mat.uniforms.fogColor.value.copy(scene.fog.color); smoke.mat.uniforms.fogDensity.value = scene.fog.density;
     smoke.mat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
 
     // exhaust: four beats per turn of the driving wheels
-    const beat = Math.floor(s / (0.76 * Math.PI / 2));
+    const beat = Math.floor(s / (0.686 * Math.PI / 2));
     train.chimneyWorld(chimneyW);
     const P0 = P(s);
     const ceil = trainInTunnel && s < TUN[1] + 2 ? P0.y + 6.0 : 1e9;
@@ -338,31 +345,51 @@ function start(D, aimg, treesL, bldL) {
     const miles = Math.max(0, (s - sStart) / 1609.34);
     readout.textContent = `${Math.round(v * 2.237)} mph · ${miles.toFixed(1)} miles from Balerno`;
 
-    terrain.update(camera);
-    trees.update(camera);
+    terrain.update(camera, RENDER ? 9999 : 6);
     water.update(dt);
-    if (RENDER && ci >= 0) { const a = st.t - captions[ci].t0; cap.style.opacity = showCap ? Math.min(1, a / 0.9, (13 - a) / 0.9) : 0; }
-    renderer.render(scene, camera);
+    if (RENDER && ci >= 0 && false) { const a = st.t - captions[ci].t0; cap.style.opacity = showCap ? Math.min(1, a / 0.9, (13 - a) / 0.9) : 0; }
   }
 
-  addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+  addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); film.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   // warm up: build nearby terrain before the reveal
   const s0 = stateAt(st.t); cur.s = s0[0];
   const [p0, q0] = shots[0].fn(0); camera.position.copy(p0); camera.lookAt(q0);
-  terrain.update(camera, 400); trees.update(camera, true);
+  terrain.update(camera, 9999);
   syncButtons(); setCam(st.cam);
-  window.__balerno = { st, END, chapters, shots, jump, camera, renderer, cur, scene };
+  window.__balerno = { film, sun, terrain, D, ENDS, timeAt, st, END, chapters, shots, jump, camera, renderer, cur, scene };
   status.textContent = 'Ready.'; barI.style.width = '100%';
   const go = $('go'); go.style.display = 'block'; go.focus();
   const begin = () => { $('intro').classList.add('gone'); hud.classList.add('on'); sound.start(); sound.setOn(st.sound); st.playing = true; syncButtons(); };
   go.onclick = begin;
+  // titles drawn into the picture itself for the film: lower-left captions, an opening title and an end card
+  const titles = (() => {
+    const c = film.overlay, g = c.getContext('2d'), F = film.fin.uniforms; let key = null;
+    const wrap = (t, w) => { const L = []; let l = ''; for (const x of t.split(' ')) { const n = l ? l + ' ' + x : x; if (g.measureText(n).width > w && l) { L.push(l); l = x; } else l = n; } L.push(l); return L; };
+    const FELL = '"IM Fell English", Georgia, serif', SANS = '"Libre Franklin", "Helvetica Neue", sans-serif';
+    const T0 = 7.5, endT = END - 11;
+    const list = [{ t0: 1.0, len: T0 - 1.2, k: 'title' }, ...captions.map((q, i) => ({ ...q, t0: Math.max(q.t0, i ? 0 : T0 + 0.6), len: i === captions.length - 1 ? Math.max(6, endT - q.t0 - 0.6) : 11, k: 'cap' + i })), { t0: endT, len: 10.6, k: 'end' }];
+    return (t) => {
+      const q = list.findLast(v => t >= v.t0 && t < v.t0 + v.len); F.uFade.value = Math.min(1, t / 1.4, (END - t) / 1.6); if (!q) { F.uO.value = 0; return; }
+      const a = t - q.t0; F.uO.value = Math.max(0, Math.min(1, a / 0.9, (q.len - a) / 0.9)); if (key === q.k) return; key = q.k;
+      const W = c.width = film.w, H = c.height = film.h, s = H / 1080; g.clearRect(0, 0, W, H); g.textBaseline = 'alphabetic'; g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14 * s; g.shadowOffsetY = 1.5 * s;
+      if (q.k === 'title') { g.textAlign = 'center'; g.fillStyle = '#f6ecd6'; g.font = `${104 * s}px ${FELL}`; g.fillText('The Balerno Branch', W / 2, H * 0.47); g.font = `italic ${40 * s}px ${FELL}`; g.fillStyle = '#e8c98a'; g.fillText('Balerno to Princes Street by the Water of Leith, summer 1905', W / 2, H * 0.47 + 66 * s); }
+      else if (q.k === 'end') { const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(8,9,11,.74)'); v.addColorStop(1, 'rgba(8,9,11,.74)'); g.shadowBlur = 0; g.fillStyle = v; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.fillStyle = '#e8c98a'; g.font = `italic ${36 * s}px ${FELL}`; g.fillText('Traced from the Ordnance Survey 25-inch maps of the 1890s and 1900s', W / 2, H * 0.36);
+        g.fillStyle = '#f1e8d4'; g.font = `400 ${25 * s}px ${SANS}`; ['Map images reproduced with the permission of the National Library of Scotland  ·  maps.nls.uk', 'Terrain: Mapzen / AWS Terrain Tiles, corrected to the heights printed on the maps', 'Stone, slate, ground and sky photographs: Poly Haven (CC0)  ·  Trees: EZ-Tree  ·  three.js', 'Building heights, colours and the train’s timetable are interpretation'].forEach((l, i) => g.fillText(l, W / 2, H * 0.36 + (74 + i * 46) * s)); }
+      else { const x = 92 * s, w = 760 * s, y1 = H - 96 * s; g.textAlign = 'left'; g.font = `400 ${26 * s}px ${SANS}`; const L = wrap(q.text, w), y0 = y1 - (L.length - 1) * 37 * s; const v = g.createRadialGradient(x + w * 0.35, y0, 0, x + w * 0.35, y0, w * 0.95); v.addColorStop(0, 'rgba(6,7,9,.52)'); v.addColorStop(1, 'rgba(6,7,9,0)'); g.shadowBlur = 0; g.fillStyle = v; g.fillRect(0, 0, W, H); g.shadowBlur = 12 * s;
+        g.fillStyle = '#f1e8d4'; L.forEach((l, i) => g.fillText(l, x, y0 + i * 37 * s)); g.font = `${68 * s}px ${FELL}`; g.fillStyle = '#f8efdc'; g.fillText(q.title, x - 2 * s, y0 - 50 * s); g.font = `italic ${31 * s}px ${FELL}`; g.fillStyle = '#e8c98a'; g.fillText(q.when, x, y0 - 128 * s); }
+      film.tO.dispose(); film.tO.needsUpdate = true;
+    };
+  })();
   if (RENDER) {
     // frame-by-frame film render (driven by render.js): no controls, captions kept, sound scheduled offline
-    $('intro').classList.add('gone'); cap.style.transition = 'none';
+    document.querySelectorAll('body > *').forEach(e => { if (e !== canvas && !['SCRIPT', 'DIALOG'].includes(e.tagName)) e.style.display = 'none'; });
     sound.startOffline(END + 1); sound.setOn(true); st.playing = true; st.cam = 'cine';
     window.__render = {
       END,
-      frame: (i, fps) => { step(1 / fps, Math.min(END, i / fps)); return st.t; },
+      W: film.w, H: film.h,
+      frame: (i, fps, N = SUB) => { const t0 = Math.min(END, i / fps); film.frame(N, (k) => { subK = k; const t = Math.min(END, t0 + 0.5 * k / N / fps); step(Math.max(1e-4, t - st.t), t); }, EXPO * (1 + inside * 1.6), t0); titles(t0); return st.t; },
+      // raw pixels go straight to the local render server, bottom row first
+      send: async (url) => { const gl = renderer.getContext(), n = film.w * film.h * 4; if (!window.__px) window.__px = new Uint8Array(n); gl.readPixels(0, 0, film.w, film.h, gl.RGBA, gl.UNSIGNED_BYTE, window.__px); const r = await fetch(url, { method: 'POST', body: window.__px }); return r.status; },
       audio: async () => {   // 16-bit stereo WAV, returned as base64 chunks
         const buf = await sound.ctx.startRendering();
         const n = buf.length, L = buf.getChannelData(0), R = buf.getChannelData(1);
