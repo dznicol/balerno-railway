@@ -1,0 +1,15 @@
+node_modules/
+*.mp4
+*.wav
+.DS_Store
+# pipeline downloads and intermediates (re-created by the scripts)
+pipeline/tiles/
+pipeline/nls/z16/
+pipeline/nls/mosaic.png
+pipeline/nls/mos_small.png
+pipeline/*.npy
+pipeline/*.npz
+pipeline/nls/*.npy
+pipeline/nls/*.npz
+pipeline/stage2.json
+pipeline/hs.png

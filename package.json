@@ -1,0 +1,14 @@
+{
+  "name": "balerno-railway",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A 3D fly-over of the Caledonian Railway's Balerno branch as it looked around 1905, reconstructed from OS 25-inch maps and real terrain.",
+  "scripts": {
+    "serve": "node -e \"require('http').createServer((q,s)=>{const f=require('path').join(__dirname,decodeURIComponent(q.url.split('?')[0])==='/'?'index.html':decodeURIComponent(q.url.split('?')[0]));require('fs').createReadStream(f).on('error',()=>{s.writeHead(404);s.end()}).pipe(s)}).listen(8765,()=>console.log('http://localhost:8765'))\"",
+    "render": "node tools/render.js"
+  },
+  "dependencies": {
+    "playwright": "^1.47.0",
+    "three": "0.160.0"
+  }
+}
