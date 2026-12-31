@@ -33,7 +33,7 @@ function wheelGeo(r, spokes, w = 0.13) {
 function wheelset(r, spokes, gauge = 1.435, centreMat = MAT.blue) {
   const g = new THREE.Group();
   const parts = wheelGeo(r, spokes);
-  for (const sx of [-1, 1]) for (const p of parts) { const me = mesh(p.g, p.m === 'steel' ? MAT.steel : centreMat, sx * gauge / 2, 0, 0); g.add(me); }
+  for (const sx of [-1, 1]) for (const p of parts) { const me = mesh(p.g, p.m === 'steel' ? MAT.steel : centreMat, sx * gauge / 2, 0, 0); if (sx < 0) me.rotation.y = Math.PI; g.add(me); }
   g.add(mesh(cylX(0.07, gauge), MAT.black));
   return g;
 }

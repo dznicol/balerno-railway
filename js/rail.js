@@ -148,7 +148,7 @@ export function buildRailway(scene, D, path, renderer) {
   const brickM = surfaceMat('ashlar', [128, 74, 56], 0.9, { soot: 0.6 });
   const frameM = new THREE.MeshStandardMaterial({ color: 0x2c2e31, roughness: 0.6, metalness: 0.4 });
   out.mats = { stoneM, darkStoneM, ironM, woodM };
-  [ballastM, railM, railSideM, oxideM, stoneM, darkStoneM, ironM, frameM].forEach(m => m.side = THREE.DoubleSide);
+  [ballastM, railM, railSideM, oxideM, stoneM, darkStoneM, redStoneM, ironM, frameM].forEach(m => m.side = THREE.DoubleSide);
 
   const add = (g, m, cast = true, recv = true) => { const me = new THREE.Mesh(g, m); me.castShadow = cast; me.receiveShadow = recv; scene.add(me); return me; };
   const inTunnel = s => s > TUN[0] - 2 && s < TUN[1] + 2;
@@ -329,7 +329,7 @@ export function buildRailway(scene, D, path, renderer) {
   // ---- Princes Street terminus
   const tf = ENDS;
   const lanes = [[-18.4, 8.4], [-4.4, 5.6], [9.6, 8.4], [24.6, 7.6]];
-  lanes.forEach(([c, w], k) => { people(tf - 200, tf - 5, k === 1 ? c - 1.9 : c, k === 1 ? 18 : 34, 200 + k * 9); });
+  lanes.forEach(([c, w], k) => { people(tf - 200, tf - 5, c, k === 2 ? 26 : 34, 200 + k * 9); });
   lanes.forEach(([c, w]) => {
     const prof = [[c - w / 2, -1], [c - w / 2, 0.95], [c + w / 2, 0.95], [c + w / 2, -1]];
     add(sweep(path, tf - 212, tf + 3, 2, prof), platM);
@@ -553,8 +553,8 @@ export function buildRailway(scene, D, path, renderer) {
     let best = 0, bd = 1e18; C.forEach((c, i) => { const d = (c[0] - tx) ** 2 + (c[1] - tz) ** 2; if (d < bd) { bd = d; best = i; } });
     const cpath = new Path(C.map(c => [c[0], D.canal_level, c[1]]), 8);
     const sc = best * 8;
-    arches(cpath, sc - 9, sc + 9, -6, 6, tY - 1.2, 18, stoneM, scene, -0.3);
-    for (const c of [-6.1, 6.1]) add(sweep(cpath, sc - 9, sc + 9, 3, [[c - 0.35, -0.3], [c - 0.35, 1.2], [c + 0.35, 1.2], [c + 0.35, -0.3]]), stoneM);
+    arches(cpath, sc - 10, sc + 10, -6.6, 6.6, tY - 1.2, 18, stoneM, scene, -0.3);
+    for (const c of [-6.1, 6.1]) add(sweep(cpath, sc - 16, sc + 16, 3, [[c - 0.35, -0.3], [c - 0.35, 1.2], [c + 0.35, 1.2], [c + 0.35, -0.3]]), stoneM);
   }
 
   // road overbridges (Lanark Road crosses the branch at Redhall)
@@ -564,7 +564,7 @@ export function buildRailway(scene, D, path, renderer) {
     let gy = 0; for (const k of [-1, 1]) gy = Math.max(gy, getH(cx + dx * half * k, cz + dz * half * k));
     const deckY = Math.max(Math.min(gy, tY + 8.5), tY + 6.6);
     const rp = new Path([[cx - dx * half, deckY, cz - dz * half], [cx + dx * half, deckY, cz + dz * half]], 2 * half);
-    arches(rp, 1, 2 * half - 1, -bw, bw, tY - 1.2, 2 * half - 2, stoneM, scene, -0.2);
+    arches(rp, 1, 2 * half - 1, -bw, bw, tY - 1.2, 2 * half - 2, stoneM, scene, -0.2, rb.s > J ? [8.6, 1.5] : [4.6, 0.6]);
     for (const c of [-bw - 0.2, bw + 0.2]) add(sweep(rp, 0, 2 * half, 2, [[c - 0.3, -0.3], [c - 0.3, 1.1], [c + 0.3, 1.1], [c + 0.3, -0.3]]), stoneM);
     add(sweep(rp, 0, 2 * half, 2, [[-bw, -0.25], [-bw, 0.05], [bw, 0.05], [bw, -0.25]]), new THREE.MeshStandardMaterial({ color: 0x8f8470, roughness: 1 }), false);
   });
@@ -577,6 +577,7 @@ export function buildRailway(scene, D, path, renderer) {
   const tunM = surfaceMat('ashlar', [112, 100, 88], 2.2, { side: THREE.DoubleSide, soot: 0.9 });
   const tm = add(sweep(path, TUN[0] - 2, TUN[1] + 2, 1.5, boreProf, () => 0, { uScale: 3, vScale: 3 }), tunM, true, true);
   out.tunnelMat = tunM;
+  { const sh = add(sweep(path, TUN[0] + 5, TUN[1] - 5, 3, [[4.2, -2], [4.2, 5], [2.4, 7.6], [0, 8.4], [-2.4, 7.6], [-4.2, 5], [-4.2, -2]]), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false, depthWrite: false }), true, false); }   // the hill keeps the sun out of the bore
   for (const [s, dir] of [[TUN[0] + 6, 1], [TUN[1] - 6, -1]]) {
     path.at(s, 0, o);
     const shape = new THREE.Shape();
@@ -670,7 +671,7 @@ export function buildRailway(scene, D, path, renderer) {
 function nearestS(path, x, z) { let b = 0, bd = 1e18; for (let i = 0; i < path.n; i += 4) { const d = (path.x[i] - x) ** 2 + (path.z[i] - z) ** 2; if (d < bd) { bd = d; b = i; } } return b; }
 
 // stone arcade along a path (viaduct / aqueduct)
-function arches(path, s0, s1, wl, wr, bottom, span, mat, scene, topOff = -0.25) {
+function arches(path, s0, s1, wl, wr, bottom, span, mat, scene, topOff = -0.25, flat = null) {
   const n = Math.max(1, Math.round((s1 - s0) / span)), sp = (s1 - s0) / n, pier = Math.min(3.2, sp * 0.2);
   const o = {}, o2 = {};
   for (let k = 0; k < n; k++) {
@@ -684,7 +685,8 @@ function arches(path, s0, s1, wl, wr, bottom, span, mat, scene, topOff = -0.25) 
     shape.moveTo(-chord / 2, 0); shape.lineTo(chord / 2, 0); shape.lineTo(chord / 2, H); shape.lineTo(-chord / 2, H); shape.lineTo(-chord / 2, 0);
     const spring = Math.max(0.5, H - r - 2.2);
     const hole = new THREE.Path();
-    hole.moveTo(r, 0); hole.lineTo(r, spring); hole.absarc(0, spring, r, 0, Math.PI, false); hole.lineTo(-r, 0); hole.lineTo(r, 0);
+    if (flat) { const [rx, off] = flat, sy = Math.max(1.5, H - 5.0), ry = H - 0.75 - sy; hole.moveTo(off + rx, 0); hole.lineTo(off + rx, sy); hole.absellipse(off, sy, rx, ry, 0, Math.PI, false, 0); hole.lineTo(off - rx, 0); hole.lineTo(off + rx, 0); }     // wide segmental arch over two tracks
+    else { hole.moveTo(r, 0); hole.lineTo(r, spring); hole.absarc(0, spring, r, 0, Math.PI, false); hole.lineTo(-r, 0); hole.lineTo(r, 0); }
     shape.holes.push(hole);
     const g = new THREE.ExtrudeGeometry(shape, { depth: wr - wl, bevelEnabled: false, curveSegments: 14 });
     g.translate(0, 0, -(wr - wl) / 2);

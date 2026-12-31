@@ -178,7 +178,7 @@ export function makeWater(scene, data, envMap) {
   };
   const R = data.river;
   const rpts = R.map(r => [r[0], r[2]]);
-  const rm = new THREE.Mesh(ribbon(rpts, i => R[i][3] + 1.6, i => R[i][1]), river);
+  const rm = new THREE.Mesh(ribbon(rpts, i => R[i][3] + 7, i => R[i][1]), river);
   rm.receiveShadow = true; scene.add(rm);
   const C = data.canal;
   const cm = new THREE.Mesh(ribbon(C, () => 12.8, () => data.canal_level - 0.25), canal);
@@ -221,7 +221,7 @@ export class Trees {
     by.forEach((L, k) => {
       if (!L.length) return; const K = kinds[SPEC[k]], n = L.length, P = new Float32Array(n * 4), Q = new Float32Array(n * 4);
       L.sort((a, b) => Math.floor(data[a] / 600) - Math.floor(data[b] / 600) || data[a + 1] - data[b + 1]);
-      L.forEach((i, j) => { const x = data[i], z = data[i + 1]; P.set([x, getH(x, z) - (k > 6 ? 0.05 : 0.25), z, data[i + 2]], j * 4); Q.set([rnd(i, 1) * 6.283, 0.78 + 0.44 * rnd(i, 2), rnd(i, 3), 0], j * 4); });
+      L.forEach((i, j) => { const x = data[i], z = data[i + 1]; P.set([x, getH(x, z) - (k === 7 ? data[i + 2] * 0.30 : k > 7 ? 0.04 : 0.25), z, data[i + 2]], j * 4); Q.set([rnd(i, 1) * 6.283, 0.78 + 0.44 * rnd(i, 2), rnd(i, 3), 0], j * 4); });
       const g = new THREE.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('normal', quad.attributes.normal); g.setAttribute('uv', quad.attributes.uv);
       g.setAttribute('aP', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('aQ', new THREE.InstancedBufferAttribute(Q, 4)); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
       const U = { tC: { value: K.c }, tN: { value: K.n }, uD: { value: K.D }, uH: { value: K.h }, uCy: { value: K.cy }, uSun: this.sun, uSmall: { value: k > 7 ? 1 : 0 } };
@@ -246,7 +246,8 @@ export class Trees {
           .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);')
           // leaves let light through: sun behind the crown makes it glow
           .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-            float back = pow(clamp(dot(-vV, uSun)*0.5 + 0.5, 0.0, 1.0), 3.0); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.05, 0.45) * back * 0.55 * leafSun;`);
+            float back = pow(clamp(dot(-vV, uSun)*0.5 + 0.5, 0.0, 1.0), 3.0); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.05, 0.45) * back * 0.55 * leafSun;
+            reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(vec3(0.16,0.17,0.10), vec3(0.34,0.42,0.55), wN.y*0.5 + 0.5) * 0.62;   // skylight`);
       };
       const mesh = new THREE.Mesh(g, m); mesh.castShadow = k < 8; mesh.receiveShadow = true; mesh.frustumCulled = false;
       const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
@@ -294,7 +295,7 @@ export function wallMaterial(opts = {}) {
         vec3 base = diffuseColor.rgb * (0.86 + 0.28*h21(vec2(vSeed, 2.0)));
         if (harl) base = vec3(0.60,0.56,0.46);
         float n1 = texture2D(tDet, vWp.xz/7.0 + vWp.y/9.0).r; vec2 tu = vec2(u + vSeed*0.37, hgt);
-        vec3 st = rubble ? pow(texture2D(tRub, tu/2.6).rgb, vec3(2.2))/mRub : pow(texture2D(tAsh, tu/2.3).rgb, vec3(2.2))/mAsh; st = mix(vec3(dot(st, vec3(0.333))), st, 0.55);
+        vec3 st = rubble ? pow(texture2D(tRub, tu/2.6).rgb, vec3(2.2))/mRub : pow(texture2D(tAsh, tu/2.3).rgb, vec3(2.2))/mAsh; st = mix(vec3(dot(st, vec3(0.333))), st, 0.4); if (ten || K > 1.5 && K < 2.5) st = mix(vec3(1.0), st, 0.55);
         vec2 nt = (rubble ? texture2D(nRub, tu/2.6).xy : texture2D(nAsh, tu/2.3).xy)*2.0 - 1.0; if (harl) { st = vec3(0.93 + 0.14*n1); nt = vec2(0.0); }
         diffuseColor.rgb = base * mix(vec3(1.0), st, 0.85) * (0.88 + 0.24*n1); float relief = 0.8;
         if (side) {
@@ -307,7 +308,7 @@ export function wallMaterial(opts = {}) {
           diffuseColor.rgb *= 0.70 + 0.30*smoothstep(-0.3, 1.6, hgt);
           // Auld Reekie: soot runs down from ledges and chimneys
           float so = texture2D(tDet, vec2(u/3.1 + vSeed*0.11, hgt/38.0)).r, s2 = texture2D(tDet, vec2(u/19.0, vSeed*0.37 + hgt/27.0)).r;
-          diffuseColor.rgb *= 1.0 - (ten ? 0.42 : 0.24)*smoothstep(0.42, 0.78, so*0.6 + s2*0.5)*smoothstep(0.0, 6.0, hgt);
+          diffuseColor.rgb *= 1.0 - (ten ? 0.30 : 0.2)*smoothstep(0.42, 0.78, so*0.6 + s2*0.5)*smoothstep(0.0, 6.0, hgt);
           // openings
           float fl = hgt / flH, flr = floor(fl), fv = fract(fl);
           float bayW = mill ? 2.5 : (works ? 4.0 : 2.9);

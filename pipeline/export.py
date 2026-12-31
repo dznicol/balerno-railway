@@ -61,6 +61,13 @@ for st in J['stations']: h=np.where(np.abs(s_near-st['s'])<st['len']/2+12,np.max
 inTun=(s_near>TUN[0])&(s_near<TUN[1]); h=np.where(inTun,0,h); hw[dT<60]=h; cinder=(dT<hw)|land|(dM<7)|(dY<14.5)
 for p in J['others']: cinder|=dto(np.array(p)[:,[0,2]],0)<5.5
 bank=(dT<hw+16)&(slope>13)&~cinder&~city
+from skimage.graph import route_through_array
+rr=cv2.erode((lines|bld).astype(np.uint8),np.ones((1,1)))>0
+WAYS=[[(1000,5552),(1180,5545),(1363,5553),(1430,5525),(1467,5507),(1560,5510),(1650,5480),(1900,5337),(2200,5185),(2480,5040),(2660,4918),(2850,4850),(3090,4715),(3330,4570),(3560,4478),(3780,4315),(3950,4235),(4200,4075),(4300,3995),(4450,3930),(4570,3870)],[(1363,5553),(1330,5640),(1300,5760)],[(2745,4890),(2745,4965),(2740,5055)],[(4640,3990),(4760,4015),(4900,3960),(4964,3979),(5080,4000),(5200,3985)],[(4560,3990),(4660,3998)]]
+way=np.zeros((AH,AW),bool)
+for W_y in WAYS:
+    q=topx(w(W_y)); d_=np.concatenate([np.linspace(a,b,max(2,int(np.hypot(*(b-a))/3))) for a,b in zip(q[:-1],q[1:])]); im=np.zeros((AH*2,AW*2),np.uint8); cv2.polylines(im,[np.round(d_*2).astype(np.int32)],False,1,int(round(8.5/M*2))); way|=cv2.resize(im,(AW,AH),interpolation=cv2.INTER_AREA)>0
+road|=way&(dT>7)&~bld; hedge&=~way; mwood&=~way
 # ---- colour the ground
 def put(m,c,k=1.,n_=0.08): c=np.array(c,np.float32); alb[m]=alb[m]*(1-k)+c*k*(1+n_*nz2[m]+n_*.6*nz3[m])[:,None]
 moor=(A2>232+14*nz)&~mwood; put(moor,(104,92,66),.8); put(moor&(nz2>.5),(84,70,72),.55)

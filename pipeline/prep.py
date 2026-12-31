@@ -246,7 +246,7 @@ for it in range(30):
     C = smooth(C, 2)
 dRc, _ = rtree.query(C)
 aq = dRc < 45
-if CANAL_X is not None: aq |= np.abs(np.arange(len(C)) - kx) < 6
+if CANAL_X is not None: aq |= np.abs(np.arange(len(C)) - kx) < 3.1
 print('canal level', CL, 'aqueduct pts', aq.sum())
 
 # ======================= carve (at twice the terrain resolution, 2.7 m cells) =======================
@@ -303,10 +303,13 @@ grade(c, d, prof[i] - 0.40, hw, keep=inT(s), nofill=in_bridge(s))
 c, d, i = bandq(Y, 60); grade(c, d, yz[i] - 0.22, np.where(ys_[i] > 45, 15.0, 3.5))
 # river channel
 c, rd, rii = bandq(R, 34); ww = rwidth[rii] / 2; lvl = wl[rii]; cur = Af[c]
-bank = (rd >= ww) & (rd < ww + 9)
-cur = np.where(bank, np.clip(cur, lvl + 0.25, lvl + 0.45 + (rd - ww) * 0.95), cur)
-cur = np.where(rd < ww, np.minimum(cur, lvl - 0.25 - 1.0 * (1 - np.clip(rd / ww, 0, 1) ** 2)), cur)
+bank = (rd >= ww + 0.3) & (rd < ww + 9)
+cur = np.where(bank, np.clip(cur, lvl - 0.55 + (rd - ww) * 0.42, lvl - 0.45 + (rd - ww) * 0.62), cur)
+cur = np.where(rd < ww + 0.3, np.minimum(cur, lvl - 0.55 - 0.9 * (1 - np.clip(rd / ww, 0, 1) ** 2)), cur)
 Af[c] = cur
+# soften the banks so the 2.7 m grid does not show as steps
+b_ = nd.gaussian_filter(Af.reshape(H2, W2), 1.5).ravel(); c, rd, rii = bandq(R, 40); ww = rwidth[rii] / 2; tt = cKDTree(T).query(G[c], workers=-1)[0]
+k = np.clip((rd - ww + 1) / 2, 0, 1) * np.clip((ww + 24 - rd) / 8, 0, 1) * np.clip((tt - 8) / 5, 0, 1); Af[c] = Af[c] * (1 - k) + b_[c] * k
 # canal: embanked or cut at one level; on the aqueducts the ground is left alone
 c, cd, cii = bandq(C, 40); cur = Af[c]; aqm = aq[cii]; ex = np.maximum(cd - 9.5, 0)
 v = np.clip(cur, CL + 0.6 - ex * 0.6, CL + 0.6 + ex * 0.6); v = np.where(cd < 6.3, np.minimum(v, CL - 1.3), v)

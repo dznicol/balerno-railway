@@ -162,7 +162,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
     { s: ME - 170, cut: true, fn: () => [at(ME + 66, -5.2, 4.9, 1), look(-8, 2.4)] },
     { s: HB + 14, cut: true, fn: () => { const f = P(head() - 20); return [V(P(head() + 25, -9.5), 6.2), V(f, 2.5)]; } },
     { s: ST['Dalry Road'].s - 60, name: 'Princes Street', fn: (u) => { const f = P(head() - 10); return [V(P(head() + 260 - u * 90, -80), 120 - u * 50), new THREE.Vector3().lerpVectors(V(f, 0), hotel, 0.12)]; } },
-    { s: ENDS - 420, cut: true, fn: (u) => { const f = P(head() - 12); return [V(P(head() + 9, -3.6), 3.4), V(f, 2.6)]; } },
+    { s: ENDS - 372, cut: true, fn: (u) => { const f = P(head() - 13); return [V(P(head() + 11, 4.0), 2.9), V(f, 2.5)]; } },
     { t: tArrive + 5, cut: true, fn: (u) => { const a = 2.62 + u * 0.55, d = 175 + u * 190; return [new THREE.Vector3(hotel.x + Math.cos(a) * d, hotel.y + 34 + u * 62, hotel.z + Math.sin(a) * d), new THREE.Vector3().lerpVectors(hotel, castle, 0.10 + 0.30 * u).setY(hotel.y + 4 + u * 18)]; } },
   ];
   shots.forEach(sh => { sh.t0 = sh.t ?? (sh.s !== undefined ? timeAt(sh.s) : 0); });

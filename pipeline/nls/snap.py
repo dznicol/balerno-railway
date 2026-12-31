@@ -20,7 +20,7 @@ for g in (3,4,5,6):                                               # half spacing
     if best is None or np.percentile(r.max(1),60)>best[0]: best=(np.percentile(r.max(1),60),g,r)
 print('gauge half-gap z16px',best[1]*.25,'score',best[0]); R=best[2]-0.004*np.abs(off)
 # trust the eye-read line in yards and where the river bank mimics a rail
-for (x0,x1,lim) in ((1600,1715,1.0),(5000,5062,1.5),(5800,6300,1.0),(7300,7500,1.0)):
+for (x0,x1,lim) in ((1590,1715,0.5),(5000,5062,1.5),(5800,6300,1.0),(7300,7500,1.0)):
     m=(P[:,0]>x0)&(P[:,0]<x1); R[np.ix_(m,np.abs(off)>lim)]=-9
 C=R[0].copy(); bk=np.zeros(R.shape,int); pen=0.25*np.abs(np.arange(len(off))[:,None]-np.arange(len(off))[None])
 for i in range(1,len(R)):
