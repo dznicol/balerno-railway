@@ -318,7 +318,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
     }
     lastChuff = beat;
     if (dt > 0 && v < 0.2 && Math.random() < dt * 6) smoke.emit(chimneyW.x, chimneyW.y + 0.1, chimneyW.z, 0, 1.2, 0, { size0: 0.6, size1: 4, life: 5, alpha: 0.18, shade: 0.75 });
-    if (dt > 0 && v < 0.2 && Math.random() < dt * 3) { tmp.set(0.08, 3.85, 2.25).applyMatrix4(loco.root.matrixWorld); smoke.emit(tmp.x, tmp.y, tmp.z, 0, 4, 0, { size0: 0.3, size1: 3, life: 2.2, alpha: 0.35, shade: 1 }); }
+    if (dt > 0 && v < 0.2 && Math.random() < dt * 3) { tmp.set(0.08, 3.12, -0.12).applyMatrix4(loco.root.matrixWorld); smoke.emit(tmp.x, tmp.y, tmp.z, 0, 4, 0, { size0: 0.3, size1: 3, life: 2.2, alpha: 0.35, shade: 1 }); }
     if (exOn && dt > 0 && Math.random() < dt * 30) { express.chimneyWorld(exChim); smoke.emit(exChim.x, exChim.y, exChim.z, -P(se).tx * 6, 6, -P(se).tz * 6, { size0: 1, size1: 10, life: 5, alpha: 0.4, shade: 0.7 }); }
     // mill and works chimneys
     millAcc += dt;
@@ -360,7 +360,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
   const [p0, q0] = shots[0].fn(0); camera.position.copy(p0); camera.lookAt(q0);
   terrain.update(camera, 9999);
   syncButtons(); setCam(st.cam);
-  window.__balerno = { film, sun, terrain, D, ENDS, timeAt, st, END, chapters, shots, jump, camera, renderer, cur, scene };
+  window.__balerno = { path, V3: THREE.Vector3, film, sun, terrain, D, ENDS, timeAt, st, END, chapters, shots, jump, camera, renderer, cur, scene };
   status.textContent = 'Ready.'; barI.style.width = '100%';
   const go = $('go'); go.style.display = 'block'; go.focus();
   const begin = () => { $('intro').classList.add('gone'); hud.classList.add('on'); sound.start(); sound.setOn(st.sound); st.playing = true; syncButtons(); };

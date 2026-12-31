@@ -154,8 +154,8 @@ export function makeWater(scene, data, envMap) {
   const nc = normalFromHeight(noiseCanvas(256, 31, [8, 16, 32], [0.5, 0.3, 0.2]), 3.5);
   const nrm = tex(nc, { srgb: false });
   const mk = (color, rough) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.0, normalMap: nrm, normalScale: new THREE.Vector2(0.22, 0.22), envMap, envMapIntensity: 1.25, transparent: true, opacity: 0.93 });
-  const river = mk(new THREE.Color(0.06, 0.055, 0.035), 0.12); river.envMapIntensity = 1.15;
-  const canal = mk(new THREE.Color(0.04, 0.05, 0.035), 0.08); canal.envMapIntensity = 1.2;
+  const river = mk(new THREE.Color(0.06, 0.055, 0.035), 0.12); river.envMapIntensity = 0.72;
+  const canal = mk(new THREE.Color(0.04, 0.05, 0.035), 0.08); canal.envMapIntensity = 0.85;
   canal.normalMap = nrm.clone(); canal.normalScale.set(0.2, 0.2);
   const ribbon = (pts, getW, getY) => {
     const pos = [], uv = [], idx = [];

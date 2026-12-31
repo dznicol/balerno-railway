@@ -195,8 +195,8 @@ export function buildRailway(scene, D, path, renderer) {
   [[YL - 6, 0], [YL - 14, 4.5], [YL - 30, 9], [YL - 40, -4.5]].forEach(([s, off]) => placeOn(yp, new THREE.Mesh(bufG, bufM), s + 1, off, 0, 0.1));
 
   // ---- platforms & stations
-  const platM = new THREE.MeshStandardMaterial({ color: 0x8c8474, roughness: 0.95, side: THREE.DoubleSide });
-  const copeM = new THREE.MeshStandardMaterial({ color: 0xb9b2a2, roughness: 0.85, side: THREE.DoubleSide });
+  const platM = surfaceMat('gravel', [128, 120, 104], 1.3, { side: THREE.DoubleSide, soot: 0.6 });
+  const copeM = surfaceMat('ashlar', [168, 160, 142], 1.8, { side: THREE.DoubleSide, soot: 0.5 });
   const platform = (s0, s1, offFn, side, width = 5) => {
     const e = 1.55, sg = side;
     const prof = [[e, -1.2], [e, 0.82], [e + 0.45, 0.95], [e + width, 0.95], [e + width, -1.6]].map(([a, b]) => [a * sg, b]);
@@ -658,8 +658,10 @@ export function buildRailway(scene, D, path, renderer) {
   scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(fw), new THREE.LineBasicMaterial({ color: 0x4a453c, transparent: true, opacity: 0.4 })));
 
   // ---- people
-  const bodyG = [new THREE.LatheGeometry([[0.2, 0], [0.17, 0.75], [0.24, 1.0], [0.25, 1.3], [0.09, 1.48]].map(p => new THREE.Vector2(...p)), 9), new THREE.LatheGeometry([[0.38, 0], [0.26, 0.6], [0.15, 0.95], [0.22, 1.25], [0.08, 1.42]].map(p => new THREE.Vector2(...p)), 9)];
-  const headG = new THREE.SphereGeometry(0.105, 8, 6).translate(0, 1.58, 0), hatG = [mergeGeometries([new THREE.CylinderGeometry(0.11, 0.12, 0.14, 9).translate(0, 1.72, 0), new THREE.CylinderGeometry(0.17, 0.17, 0.02, 10).translate(0, 1.65, 0)]), new THREE.CylinderGeometry(0.14, 0.27, 0.1, 10).translate(0, 1.67, 0)];
+  const cap = (r, l, x, y, z, rx, rz) => new THREE.CapsuleGeometry(r, l, 3, 8).rotateX(rx).rotateZ(rz).translate(x, y, z), lat = (p, sz = 0.72) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), 14).scale(1, 1, sz), NI = (L) => mergeGeometries(L.map(g => g.index ? g.toNonIndexed() : g));
+  const bodyG = [NI([lat([[0.13, 0.62], [0.2, 0.64], [0.185, 0.95], [0.225, 1.22], [0.215, 1.36], [0.12, 1.45], [0.06, 1.5]]), new THREE.CylinderGeometry(0.085, 0.06, 0.8, 9).translate(0.095, 0.42, 0), new THREE.CylinderGeometry(0.085, 0.06, 0.8, 9).translate(-0.095, 0.42, 0.03), cap(0.052, 0.5, 0.255, 1.08, 0.02, -0.12, 0.12), cap(0.052, 0.5, -0.255, 1.08, 0.05, -0.3, -0.12), new THREE.BoxGeometry(0.09, 0.06, 0.22).translate(0.095, 0.03, 0.04), new THREE.BoxGeometry(0.09, 0.06, 0.22).translate(-0.095, 0.03, 0.07)]),
+    NI([lat([[0.36, 0], [0.33, 0.12], [0.24, 0.5], [0.17, 0.82], [0.125, 0.98], [0.155, 1.12], [0.19, 1.27], [0.17, 1.36], [0.075, 1.43], [0.055, 1.48]], 0.85), cap(0.045, 0.42, 0.215, 1.1, 0.03, -0.25, 0.14), cap(0.045, 0.3, -0.2, 1.14, 0.08, -0.9, -0.1)])];
+  const headG = new THREE.SphereGeometry(0.098, 14, 10).scale(0.9, 1.15, 1).translate(0, 1.59, 0.005), hatG = [mergeGeometries([new THREE.SphereGeometry(0.112, 14, 8, 0, 6.2832, 0, 1.6).scale(0.95, 1.15, 1.05).translate(0, 1.655, 0), new THREE.CylinderGeometry(0.155, 0.15, 0.014, 18).scale(0.92, 1, 1.08).translate(0, 1.655, 0)]), mergeGeometries([new THREE.CylinderGeometry(0.25, 0.26, 0.018, 20).scale(1, 1, 0.92).rotateX(0.1).translate(0, 1.67, 0), new THREE.CylinderGeometry(0.11, 0.13, 0.11, 14).translate(0, 1.72, -0.01), new THREE.SphereGeometry(0.06, 8, 6).translate(0.08, 1.74, 0.05), new THREE.SphereGeometry(0.115, 12, 8).translate(0, 1.6, -0.03)])];
   const cloth = [[0.035, 0.035, 0.045], [0.06, 0.05, 0.04], [0.045, 0.055, 0.075], [0.10, 0.085, 0.065], [0.16, 0.05, 0.05], [0.30, 0.28, 0.24], [0.07, 0.10, 0.08]], cM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), sk = new THREE.MeshStandardMaterial({ color: 0xc09070, roughness: 0.8 }), hc = new THREE.Color();
   for (const w of [0, 1]) { const F = folk.filter(f => f[4] === w); if (!F.length) continue; const A = [new THREE.InstancedMesh(bodyG[w], cM, F.length), new THREE.InstancedMesh(headG, sk, F.length), new THREE.InstancedMesh(hatG[w], cM, F.length)];
     F.forEach((f, i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), f[3]); const k = 0.93 + 0.12 * f[5]; m4.compose(v3.set(f[0], f[1], f[2]), q, new THREE.Vector3(k, k, k)); A.forEach(m => m.setMatrixAt(i, m4)); const c = cloth[Math.floor(f[5] * 997) % (w ? 7 : 4)]; A[0].setColorAt(i, hc.setRGB(...c)); const c2 = cloth[Math.floor(f[5] * 331) % (w ? 6 : 3)]; A[2].setColorAt(i, hc.setRGB(...c2)); });

@@ -14,3 +14,4 @@ pipeline/nls/*.npz
 pipeline/stage2.json
 pipeline/hs.png
 pipeline/nls/z18/
+film/
