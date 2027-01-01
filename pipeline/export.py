@@ -96,6 +96,9 @@ near=(dT<900)|(dR<600)
 scatter(hedge&near,.55,1.5,3.0,lambda:7); scatter(hedge&~near,.10,2,4,lambda:7); scatter(hedge,.006,9,16,bro); scatter((vill|court)&~road&~lines,.012,4,9,lambda:int(rng.choice([2,3,4,7]))); scatter((dalrycem|ncem|meadows|links|harrison),.012,8,15,bro); scatter(bank|((dR<ww+7)&~city),.10,1.0,2.6,lambda:7); scatter(wood&near,.10,1.2,3,lambda:7)
 tr=np.array(tr); print('trees',len(tr),np.bincount(tr[:,3].astype(int)))
 b=np.zeros(len(tr),dtype=[('x','<f4'),('z','<f4'),('h','<f4'),('k','<f4')]); b['x'],b['z'],b['h'],b['k']=tr.T; open(f'{OUT}/trees.bin','wb').write(b.tobytes())
+# the places outside the sharp tiles where the map really has buildings; the coarse reading takes hedgerow trees and railway lines for houses
+FARBOX=[(1165,5850,1440,6250),(955,6010,1030,6180),(2800,5765,2920,5880),(6470,3070,6650,3190)]
+FARC=[(1382,4512,25),(1093,4733,25),(1895,4347,35),(1806,4690,35),(3360,5432,45),(3200,5480,30),(3070,5642,15),(3310,3585,35),(3635,3595,35),(4270,3558,35),(3325,3838,20),(4263,4765,30),(4780,4555,40),(5045,4455,45),(4965,4860,50),(5045,4545,12),(4735,2060,40),(5315,1900,25),(5420,1910,40),(5190,2130,35),(6020,3000,18),(6400,2710,30),(6520,2705,60),(6550,2825,12),(5960,3330,30)]
 # ---- buildings beyond the sharp tiles: simple blocks from the coarser footprints
 fb=[]
 if FP is not None:
@@ -103,6 +106,8 @@ if FP is not None:
     for (x,z),f in zip(P,FP):
         j,i=at(x,z)
         if z18[j,i] or castle[j,i] or parks[j,i] or not (0<z/M+AH/2<AH): continue
+        zx,zy=(x/MPP+W/2-192)*4,(z/MPP+H/2-128)*4
+        if (zx<6300 or (zy>2400 and zx<6700)) and not (any(a0<zx<c0 and b0<zy<d0 for a0,b0,c0,d0 in FARBOX) or any((zx-a0)**2+(zy-b0)**2<r0*r0 for a0,b0,r0 in FARC)): continue
         ww_,dd=f[2]*MPP/4,f[3]*MPP/4; c_=city[j,i]; fb.append([round(float(x),1),round(float(z),1),round(max(float(ww_),4),1),round(max(float(dd),4),1),round(float(rng.uniform(12,16) if c_ else rng.uniform(4,7.5)),1),round(float(f[4]),3),0,int(rng.integers(6)),0,1 if c_ else 0])
 # Old Town and New Town east of the map sheet
 cx0=w([(8192,0)])[0][0]
@@ -115,10 +120,10 @@ for k_ in range(9000):
 json.dump(fb,open(f'{OUT}/far.json','w'),separators=(',',':')); print('far blocks',len(fb))
 yz=Z['yz']; r2=lambda v:round(float(v),2)
 # mill stacks only at the paper mills and works that needed steam
-ch=[(3222,4800,85,3.3),(3128,4822,30,1.6),(3660,4500,32,1.7),(4365,4092,28,1.5),(4860,4128,33,1.7),(5128,3392,34,1.7),(5425,2570,36,1.8),(6170,1120,46,2.2),(6095,2020,34,1.8),(6975,1090,48,2.3),(7090,1100,42,2.1),(7180,1010,38,2.0),(6350,1590,36,1.9),(5225,3885,26,1.4)]
+ch=[(3222,4800,85,3.3),(3128,4822,30,1.6),(3660,4500,32,1.7),(4365,4092,28,1.5),(4886,4160,33,1.7),(5128,3392,34,1.7),(5425,2570,36,1.8),(6170,1120,46,2.2),(6095,2020,34,1.8),(6975,1090,48,2.3),(7090,1100,42,2.1),(7180,1010,38,2.0),(6350,1590,36,1.9),(5225,3885,26,1.4)]
 sc=dict(mpp=MPP,mpp_h=M,w=W,h=H,track=[[r2(p[0]),round(float(y),3),r2(p[1])] for p,y in zip(T[::2],Z['prof'][::2])],track_step=4.0,length=J['L'],river=[[round(float(p[0]),1),r2(l),round(float(p[1]),1),round(float(a),1)] for p,l,a in zip(R[::2],Z['wl'][::2],Z['rwidth'][::2])],
  canal=[[round(float(p[0]),1),round(float(p[1]),1)] for p in C[::2]],canal_level=r2(Z['CL']),mainwest=[[round(float(p[0]),1),r2(y),round(float(p[1]),1)] for p,y in zip(MW[::2],Z['mwz'][::2])],yard=[[r2(p[0]),r2(y),r2(p[1])] for p,y in zip(Y[::2],yz[::2])],
- stations=J['stations'],bridges=J['bridges'],road_bridges=J['road_bridges'],weirs=J['weirs'],sidings=J['sidings'],others=J['others'],tunnel=TUN,junction=S_J,canal_cross=J['CANAL_X'],castle=[r2(v) for v in cs],lanes=J['roads'],spans=J['spans'],greens=J['greens'],terrace=[w(q).round(2).tolist() for q in TERR],mills=[],
+ stations=J['stations'],bridges=J['bridges'],road_bridges=J['road_bridges'],weirs=J['weirs'],sidings=J['sidings'],others=J['others'],tunnel=TUN,junction=S_J,canal_cross=J['CANAL_X'],castle=[r2(v) for v in cs],school=w([(2626.3,4918.8),(2610.4,4929.8),(2616.8,4939.0),(2632.7,4928.0)]).round(2).tolist(),westmill_siding=w([(4966,4003),(4950,4022),(4933,4047),(4917,4076),(4898,4098),(4882,4117),(4868,4136)]).round(2).tolist(),lanes=J['roads'],spans=J['spans'],greens=J['greens'],terrace=[w(q).round(2).tolist() for q in TERR],mills=[],
  chimneys=[[*[round(float(v),1) for v in w([(x,y)])[0]],h_,r_] for x,y,h_,r_ in ch],roads=dict(princes=w([(7462,448),(7590,397),(7900,262)]).tolist(),lothian=w([(7462,448),(7490,593),(7505,800),(7525,1010)]).tolist()),
  landmarks=dict(stmary=w([(7040,590)])[0].tolist(),stcuthbert=w([(7605,480)])[0].tolist(),stjohn=w([(7498,441)])[0].tolist(),currie_kirk=w([(2762,5018)])[0].tolist(),colinton_kirk=w([(5120,3868)])[0].tolist(),craiglockhart_hydro=W_(55.9190,-3.2385).tolist()))
 json.dump(sc,open(f'{OUT}/scene.json','w'),separators=(',',':'))

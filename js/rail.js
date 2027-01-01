@@ -642,6 +642,10 @@ export function buildRailway(scene, D, path, renderer, bld) {
     for (const c of [-0.7525, 0.7525]) { sidG.push(sweep(sp, 0, sp.len, 4, [[c - 0.036, 0.22], [c + 0.036, 0.22]])); sidR.push(sweep(sp, 0, sp.len, 4, [[c - 0.05, 0.02], [c - 0.036, 0.22], [c + 0.036, 0.22], [c + 0.05, 0.02]])); }
     for (let s = 1; s < sp.len; s += 0.86) slp.push([sp, s, 0, -0.07]); return sp;
   });
+  { // the private siding across the river into West Mills, Colinton
+    const P0 = D.westmill_siding, n = P0.length, y0 = path.at(nearestS(path, ...P0[0]), 0, {}).y, y1 = getH(...P0[n - 1]) + 0.3, pts = []; for (let k = 0; k < n - 1; k++) for (let j = 0; j < 6; j++) { const f = (k + j / 6) / (n - 1), a = P0[k], b = P0[k + 1]; pts.push([a[0] + (b[0] - a[0]) * j / 6, y0 + (y1 - y0) * f, a[1] + (b[1] - a[1]) * j / 6]); } pts.push([P0[n - 1][0], y1, P0[n - 1][1]]); const sp = new Path(pts, Math.hypot(pts[1][0] - pts[0][0], pts[1][2] - pts[0][2]));
+    for (const c of [-0.7525, 0.7525]) { sidG.push(sweep(sp, 0, sp.len, 3, [[c - 0.036, 0.22], [c + 0.036, 0.22]])); sidR.push(sweep(sp, 0, sp.len, 3, [[c - 0.05, 0.02], [c - 0.036, 0.22], [c + 0.036, 0.22], [c + 0.05, 0.02]])); } for (let s = 1; s < sp.len; s += 0.86) slp.push([sp, s, 0, -0.07]);
+    add(sweep(sp, 0, sp.len, 3, [[-4.6, -3.2], [-1.9, -0.02], [1.9, -0.02], [4.6, -3.2]]), surfaceMat('gravel', [92, 84, 70], 1.4, { side: THREE.DoubleSide }), false); }
   add(mergeGeometries(sidR), railSideM, false); add(mergeGeometries(sidG), railM, false);
   const slm = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.13, 0.26), sleeperM, slp.length);
   slp.forEach(([p, s, c, dy], i) => { p.at(s, c, o); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(o.tx, o.tz)); m4.compose(v3.set(o.x, o.y + 0.07 + (dy || 0), o.z), q, one); slm.setMatrixAt(i, m4); });

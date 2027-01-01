@@ -23,7 +23,7 @@ export function buildLandmarks(scene, D, lanes, ctx) {
     if (o.bellcote) { mesh(box(0.8, 2.6, 2.2), trim, G, L / 2 - 0.4, H + rh + 1.1); mesh(new THREE.ConeGeometry(1.3, 2.2, 4).rotateY(0.785), trim, G, L / 2 - 0.4, H + rh + 3.4); mesh(new THREE.SphereGeometry(0.4, 10, 8), iron, G, L / 2, H + rh + 1.3); }
     G.position.set(x, y, z); G.rotation.y = a; scene.add(G); return [x, y, z];
   };
-  const red = surfaceMat('ashlar', [126, 84, 68], 2.2, { soot: 0.45 }), grey = surfaceMat('rubble', [146, 134, 112], 2.4, { soot: 0.6 }), buff = surfaceMat('ashlar', [176, 158, 126], 2.2, { soot: 0.5 });
+  const ditch0 = surfaceMat('gravel', [150, 142, 124], 1.4, { soot: 0.2 }), red = surfaceMat('ashlar', [126, 84, 68], 2.2, { soot: 0.45 }), grey = surfaceMat('rubble', [146, 134, 112], 2.4, { soot: 0.6 }), buff = surfaceMat('ashlar', [176, 158, 126], 2.2, { soot: 0.5 });
   // St Margaret's, 1896: between Lanark Road and the station, its ridge along the road and a cross on the west gable, as on the old
   // station postcard. It is later than the map, so its exact plan is a guess. The hall beside it still stands.
   church([3898, 4282], [-68, 49], 20, 10.5, red, { h: 7, pitch: 0.66, tower: [4, 15, -0.72, 1.3], cross: true });
@@ -34,6 +34,13 @@ export function buildLandmarks(scene, D, lanes, ctx) {
   church([5183.2, 3861.2], [-14.4, 5.6], 20, 13.5, grey, { h: 7.5, pitch: 0.5, trim: buff, tower: [5, 17, 1.12, 0] });
 
   church([6515, 1564], [0.62, -0.78], 46, 20, red, { h: 12, pitch: 0.6, tower: [9.5, 37, -0.98, 1.25] });       // St Michael's, Slateford Road, and its great square tower
+
+  // Currie School of 1903: one storey, six bays, doors for boys and girls, behind a low wall and a playground. It is now the library.
+  { const Q = D.school, cx = (Q[0][0] + Q[2][0]) / 2, cz = (Q[0][1] + Q[2][1]) / 2, L = Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]), W = Math.hypot(Q[2][0] - Q[1][0], Q[2][1] - Q[1][1]), G = new THREE.Group(), y = getH(cx, cz) + 0.3, a = Math.atan2(-(Q[2][1] - Q[3][1]), Q[2][0] - Q[3][0]); let f = a; const fx = Math.sin(a), fz = Math.cos(a), R = lanes.lanark.path, o0 = {}; let bd = 1e9, bs = 0; for (let s = 0; s < R.len; s += 4) { R.at(s, 0, o0); const d = Math.hypot(o0.x - cx, o0.z - cz); if (d < bd) { bd = d; bs = s; } } R.at(bs, 0, o0); if ((o0.x - cx) * fx + (o0.z - cz) * fz < 0) f += Math.PI;
+    G.position.set(cx, y, cz); G.rotation.y = f; scene.add(G); mesh(box(L, 7.2, W), buff, G, 0, 1.6); const r = mesh(gableGeo(true), slateM, G, 0, 5.2); r.scale.set(L + 0.9, 5.2, W + 0.9);
+    for (let k = 0; k < 6; k++) { const x = -L / 2 + (k + 0.5) * L / 6, door = k === 0 || k === 5; if (door) { mesh(box(3.4, 6.4, 0.8), red, G, x, 1.9, W / 2 + 0.1); const t = mesh(gableGeo(), slateM, G, x, 5.1, W / 2 - 1, Math.PI / 2); t.scale.set(3.4, 1.5, 3.8); mesh(box(1.5, 2.6, 0.1), doorM[0], G, x, 1.3, W / 2 + 0.55); mesh(box(1.5, 0.7, 0.08), glass, G, x, 3.1, W / 2 + 0.55); } else { mesh(box(3.1, 3.3, 0.16), red, G, x, 2.7, W / 2 + 0.03); for (const e of [-0.95, 0, 0.95]) { mesh(box(0.85, 2.9, 0.1), glass, G, x + e, 2.7, W / 2 + 0.1); for (const q of [1.9, 2.7, 3.5]) mesh(box(0.85, 0.06, 0.14), frame, G, x + e, q, W / 2 + 0.1); } } mesh(box(1.7, 2.6, 0.1), glass, G, x, 2.7, -W / 2 - 0.03); }
+    mesh(box(0.9, 2.6, 0.9), buff, G, 0, 11); mesh(new THREE.ConeGeometry(0.9, 1.6, 6), lead, G, 0, 12.9); for (const e of [-L / 2 + 3, L / 2 - 3]) mesh(box(1.5, 3.4, 0.8), buff, G, e, 8.6);
+    const yard = mesh(box(L + 6, 0.06, Math.max(4, bd - W / 2 - 6.5)), ditch0, G, 0, -0.2, W / 2 + Math.max(4, bd - W / 2 - 6.5) / 2); yard.castShadow = false; for (let k = 0; k < 16; k++) { const u = (Math.sin(k * 91.7) * 43758.5) % 1, v = (Math.sin(k * 37.3) * 2517.1) % 1, lx = u * L * 0.45, lz = W / 2 + 2 + Math.abs(v) * 6; folk.push([cx + Math.cos(f) * lx + Math.sin(f) * lz, y - 0.1, cz - Math.sin(f) * lx + Math.cos(f) * lz, k, k % 2, Math.abs(u)]); } }
 
   // ---- bowling greens: shaven turf in a shallow ditch, a timber clubhouse, and a game in progress
   const c = document.createElement('canvas'); c.width = c.height = 1024; { const g = c.getContext('2d'); for (let k = 0; k < 12; k++) { g.fillStyle = k % 2 ? '#67843c' : '#73914a'; g.fillRect(k * 1024 / 12, 0, 1024 / 12 + 1, 1024); } const im = g.getImageData(0, 0, 1024, 1024), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n * 0.7; } g.putImageData(im, 0, 0); }

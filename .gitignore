@@ -4,6 +4,7 @@ node_modules/
 .DS_Store
 # pipeline downloads and intermediates (re-created by the scripts)
 pipeline/tiles/
+pipeline/tiles11/
 pipeline/nls/z16/
 pipeline/nls/mosaic.png
 pipeline/nls/mos_small.png

@@ -57,7 +57,7 @@ python3 river_map.py && python3 canal_map.py && python3 snap.py && python3 bldma
 (cd nls && python3 road_map.py)                           # Lanark Road and the village roads
 python3 prep.py                                          # alignment, levels, terrain
 cd nls && python3 train_b.py && python3 buildings_map.py && python3 fields.py && cd ..
-python3 mesh_b.py && python3 export.py                   # writes data/
+python3 mesh_b.py && python3 export.py && python3 hills.py   # writes data/
 ```
 
 The hand-read line, levels, weirs, yards and roads are in `pipeline/nls/trace.py`; `nls/ov.py` draws the result over the map.

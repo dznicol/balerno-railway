@@ -15,7 +15,12 @@ SKIP=[w(p) for p in [[(7385,680),(7420,560),(7440,520),(7440,440),(7470,440),(75
 SKIP=[Polygon(p).buffer(4) for p in SKIP]
 GOODS=w([(1364,5690),(1410,5495),(1422,5500)])
 castle=w([(7768,470)])[0] if False else None
-FIX=json.load(open('nls/bfix.json')); REJ2=w(FIX['reject']+[(5025,3100),(4840,3535),(4850,3521),(5052,3222),(5035,3215),(5090,3130)]); ADD=[Point(p) for p in w(FIX['add'])]; HAND=[Point(p) for p in w([(3854.4,4282),(3994,4176.7),(2762.9,5021.7),(5183.2,3861.2),(6515,1564)])]   # churches are modelled by hand
+FIX=json.load(open('nls/bfix.json')); REJ2=w(FIX['reject']+[(5025,3100),(4840,3535),(4850,3521),(5052,3222),(5035,3215),(5090,3130)]); ADD=[Point(p) for p in w(FIX['add']+[(3668,4500),(3935,4285)])];
+ONLY=[(965,5525,1020,5592),(1120,5558,1168,5582),(1228,5470,1264,5540),(1036,5578,1052,5594),(1374,5546,1394,5566),(1548,5415,1678,5532),(1000,5680,1095,5722),(1205,5740,1315,5800),(1390,5812,1448,5892),(1500,5732,1520,5752),(1255,5840,1310,5885),(2025,5340,2050,5372),(2036,5478,2070,5528),(2136,5175,2228,5285),(2360,5110,2386,5132),(2532,5002,2552,5024),(2600,4770,3105,5066),(2788,5100,2848,5166),(2800,5160,2845,5240),(2960,5290,2990,5315),(1430,5128,1602,5174),(3050,5018,3072,5042),(3154,5160,3245,5182),(3100,4690,3400,4910)]
+STRAY=[(3690,4015,3750,4070),(4280,3645,4335,3690),(3975,4455,4025,4472),(4735,4155,4820,4180),(4250,4204,4290,4220),(4950,4205,4995,4220),(4722,4240,4764,4260),(4695,4325,4720,4355),(4940,4325,4970,4355),(5190,4325,5220,4355),(4950,4380,5012,4400),(3745,4555,3768,4572),(5036,2350,5112,2475),(5225,2188,5290,2205),(5340,2070,5385,2090),(5108,2544,5150,2560),(6110,2420,6180,2480),(6280,2235,6435,2430),(6240,2005,6435,2210),(6445,2225,6515,2300),(5915,1900,6032,1952),(6228,1815,6288,1957),(6070,2035,6100,2085),(4830,2985,4915,3005),(5636,2890,5690,2904),(5984,2912,6000,2924),(5436,3066,5474,3082),(5386,3130,5410,3185),(5460,3335,5495,3355),(5510,3240,5560,3315),(5580,3280,5620,3315),(5898,2146,5935,2158),(5905,2050,5930,2064),(6590,2174,6620,2186),(5735,2260,5750,2275),(5030,3078,5072,3186)]
+def real(c):
+    x,y=wi(np.array([c]))[0]; hit=lambda R:any(a<=x<=c_ and b<=y<=d for a,b,c_,d in R); return hit(ONLY) if x<3400 else not hit(STRAY)
+HAND=[Point(p) for p in w([(3854.4,4282),(3994,4176.7),(2762.9,5021.7),(5183.2,3861.2),(6515,1564)])]   # churches are modelled by hand
 B=json.load(open('nls/bpoly.json')); rng=np.random.default_rng(11)
 V=[];A=[];C=[];I=[]; RV=[];RA=[];RI=[]; CH=[]; nv=nr=0; stats={}
 def wall(p,q,y0,hw,base,kind,seed,col):
@@ -63,10 +68,12 @@ def offroad(B):                                                            # not
         for g in (d.geoms if d.geom_type=='MultiPolygon' else [d]):
             if g.is_empty or g.area<36 or g.area<0.12*full.area: continue
             g=g.simplify(0.5); yield wi(np.array(g.exterior.coords)[:-1]).tolist(),[wi(np.array(i.coords)[:-1]).tolist() for i in g.interiors]
+B=[b for b in B if not (Polygon(b[0]).buffer(0).distance(Point(2640,4946))<1 and Polygon(b[0]).buffer(0).area>200)]+[[[[2631.5,4947],[2642.5,4936.5],[2646,4941],[2635.5,4951.5]],[]]]
 for o,hs in offroad(pieces(B)):
     P=w(o); c=P.mean(0); pg=Polygon(P)
     if not pg.is_valid: pg=pg.buffer(0)
-    keepit=(not pg.is_empty) and any(pg.distance(a_)<6 for a_ in ADD)
+    keepit=(not pg.is_empty) and any(pg.distance(a_)<8 for a_ in ADD)
+    if not pg.is_empty and not real(c): continue
     if any(pg.distance(h_)<2 for h_ in HAND): continue
     if pg.is_empty or pg.geom_type!='Polygon': continue
     ar=pg.area; per=pg.length

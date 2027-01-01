@@ -483,3 +483,13 @@ export function surfaceMat(kind, rgb, size = 2.6, opts = {}) {
   return m;
 }
 export function stoneMat(base, opts = {}) { return surfaceMat(opts.ashlar ? 'ashlar' : 'rubble', base.map(v => Math.min(255, v * 1.08)), opts.ashlar ? 2.4 : 2.8, opts); }
+
+// the Pentlands and the country beyond the modelled ground: bare ground heights only, coloured as pasture, bracken and heather
+export function makeHills(scene, buf) {
+  const H = new Float32Array(buf, 0, 5), [nx, nz, x0, z0, st] = H, h = new Uint16Array(buf, 20), at = (i, j) => h[Math.min(nz - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))] / 50;
+  const X1 = W.sizeX / 2, Z1 = W.sizeZ / 2, pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), idx = [], n = (x, z) => { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5; return v - Math.floor(v); }, sm = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g); return (n(i, j) * (1 - a) + n(i + 1, j) * a) * (1 - b) + (n(i, j + 1) * (1 - a) + n(i + 1, j + 1) * a) * b; };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 3, x = x0 + i * st, z = z0 + j * st, out = Math.max(Math.abs(x) - X1, Math.abs(z) - Z1), y = at(i, j), sl = Math.hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (2 * st);
+    pos[k] = x; pos[k + 1] = y - (out < 0 ? 8 + Math.min(40, -out * 0.25) : 0); pos[k + 2] = z; const f = sm(Math.floor(x / 210 + z / 900) * 1.7, Math.floor(z / 170 - x / 800) * 2.3), m = sm(x / 420, z / 420) * 0.65 + sm(x / 120, z / 120) * 0.35, up = THREE.MathUtils.smoothstep(y + 90 * (m - 0.5), 235, 330), he = THREE.MathUtils.smoothstep(m + (y - 380) / 700, 0.45, 0.75), past = f > 0.8 ? [0.30, 0.27, 0.12] : f > 0.55 ? [0.15, 0.20, 0.07] : [0.11, 0.165, 0.055], hill = [0.17 * (1 - he) + 0.115 * he, 0.185 * (1 - he) + 0.095 * he, 0.085 * (1 - he) + 0.075 * he]; for (let c = 0; c < 3; c++) col[k + c] = (past[c] * (1 - up) + hill[c] * up) * (0.85 + 0.3 * m) * (1 - Math.min(0.25, sl * 0.4)); }
+  const inside = (i, j) => Math.abs(x0 + i * st) < X1 - 3 * st && Math.abs(z0 + j * st) < Z1 - 3 * st; for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { if (inside(i, j) && inside(i + 1, j + 1)) continue; const a = j * nx + i; idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); const me = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.8 })); me.receiveShadow = false; scene.add(me); return me;
+}
