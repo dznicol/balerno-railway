@@ -30,6 +30,21 @@ export function initHeights(img, scene) {
     if (v > W.h[idx]) W.h[idx] = v;
   }
 }
+// open the ground in front of Colinton tunnel's two mouths and bank it up behind them; the bore itself is cut out in the terrain shader
+export function carveMouths(path, mouths) {
+  const o = {}, done = new Map();
+  for (const { s: f, dir, platform } of mouths) {
+    for (let d = -44; d <= 34; d += 1) { path.at(f + dir * d, 0, o); for (let l = -24; l <= 24; l += 1) {
+      const i = Math.round((o.x + o.rx * l) / W.mpp + W.gw / 2), j = Math.round((o.z + o.rz * l) / W.mpp + W.gh / 2), k = j * W.gw + i;
+      const x = (i - W.gw / 2) * W.mpp, z = (j - W.gh / 2) * W.mpp, dx = x - o.x, dz = z - o.z, along = dx * o.tx + dz * o.tz; if (Math.abs(along) > 0.51) continue;
+      const lat = dx * o.rx + dz * o.rz, a = Math.abs(lat), D = d + along * dir; if (done.has(k)) continue; done.set(k, 1);
+      if (D > 3.6) { W.h[k] = Math.min(W.h[k], o.y + 9.2 + Math.max(0, D - 6) * 0.55 + Math.max(0, a - 9) * 0.5); if (a < 9) W.h[k] = Math.max(W.h[k], o.y + 9.2 - Math.max(0, a - 7) * 0.5); continue; }
+      const u = Math.max(0, Math.min(1, -D / 10)), ww = 6 + 3.5 * u, top = 8 - 5.2 * u, hw = platform && lat < 0 && D < -14 ? 7.4 : 3.2;
+      let m = D > -10 ? (a < ww + 1.6 ? -0.7 + Math.max(0, a - 3.2) * 0.3 : top - 0.5 + (a - ww - 1.6) * 0.8) : -0.7 + Math.max(0, a - hw) * 0.72;
+      m += Math.max(0, -D - 26) * 0.6; W.h[k] = Math.min(W.h[k], o.y + m);
+    } }
+  }
+}
 export function getH(x, z) {
   let fx = x / W.mpp + W.gw / 2, fz = z / W.mpp + W.gh / 2;
   fx = Math.max(0, Math.min(W.gw - 1.001, fx)); fz = Math.max(0, Math.min(W.gh - 1.001, fz));
@@ -42,7 +57,7 @@ const hAt = (i, j) => W.h[Math.min(W.gh - 1, Math.max(0, j)) * W.gw + Math.min(W
 // ---------------------------------------------------------------- terrain
 const CH = 128, LODS = [1, 2, 4, 8, 16, 32], DIST = [420, 900, 1900, 3800, 7000];
 export class Terrain {
-  constructor(scene, albedo, splat, TX, renderer) {
+  constructor(scene, albedo, splat, TX, renderer, bore = []) {
     this.scene = scene; const an = renderer.capabilities.getMaxAnisotropy();
     albedo.colorSpace = THREE.SRGBColorSpace;
     for (const t of [albedo, splat]) { t.flipY = false; t.anisotropy = an; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; }
@@ -59,6 +74,7 @@ export class Terrain {
         vec3 rat(sampler2D t, vec2 u, vec3 m, float k) { return mix(vec3(1.0), pow(texture2D(t, u).rgb, vec3(2.2)) / m, k); }
         vec2 nrm(sampler2D t, vec2 u) { return texture2D(t, u).xy * 2.0 - 1.0; }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
+          ${bore.length ? `{ const vec3 BP[${bore.length}] = vec3[${bore.length}](${bore.map(p => `vec3(${p.map(v => v.toFixed(3)).join(',')})`).join(',')}); if (distance(vW.xz, BP[${bore.length >> 1}].xz) < 90.0) for (int i = 0; i < ${bore.length - 1}; i++) { vec2 a = BP[i].xz, b = BP[i+1].xz - a; float t = dot(vW.xz - a, b)/dot(b, b); if (t < -0.02 || t > 1.02) continue; float l = length(vW.xz - a - b*t), y = vW.y - mix(BP[i].y, BP[i+1].y, t); if (l < 2.95 && y < 6.6) discard; } }` : ''}
           vec3 SP = texture2D(tSplat, vMapUv).rgb; vec2 p = vW.xz; float dist = length(vW - cameraPosition);
           float d1 = texture2D(tDet, p/47.0).r, d2 = texture2D(tDet, p/11.0).r, d3 = texture2D(tDet, p.yx/140.0).r;
           float steep = smoothstep(0.86, 0.62, normalize(vWN).y), fd = clamp(1.0 - dist/2600.0, 0.0, 1.0);
@@ -472,11 +488,11 @@ export function surfaceMat(kind, rgb, size = 2.6, opts = {}) {
   const T = SURF[kind], m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...rgb.map(v => v / 255), THREE.SRGBColorSpace), roughness: opts.rough ?? 0.92, side: opts.side ?? THREE.FrontSide });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { sC: { value: T.c }, sN_: { value: T.n }, sM: { value: T.mean } });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 sP, sNr;').replace('#include <begin_vertex>', `#include <begin_vertex>\nmat4 smm = modelMatrix;\n#ifdef USE_INSTANCING\n smm = modelMatrix * instanceMatrix;\n#endif\n sP = (smm * vec4(position, 1.0)).xyz; sNr = normalize(mat3(smm) * normal);`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D sC, sN_; uniform vec3 sM; varying vec3 sP, sNr; vec3 sW;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 sP, sNr; varying vec2 sU;').replace('#include <begin_vertex>', `#include <begin_vertex>\nmat4 smm = modelMatrix;\n#ifdef USE_INSTANCING\n smm = modelMatrix * instanceMatrix;\n#endif\n sU = uv; sP = (smm * vec4(position, 1.0)).xyz; sNr = normalize(mat3(smm) * normal);`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D sC, sN_; uniform vec3 sM; varying vec3 sP, sNr; varying vec2 sU; vec3 sW;\n#define SNAP 64.0')
       .replace('#include <map_fragment>', `#include <map_fragment>
-        vec3 sq = normalize(sNr); if (!gl_FrontFacing) sq = -sq; vec3 sn = normalize(cross(dFdx(sP), dFdy(sP))); if (dot(sn, cameraPosition - sP) < 0.0) sn = -sn; bool fl = abs(sn.y) > 0.92; vec3 sT = fl ? vec3(1.0,0.0,0.0) : normalize(vec3(sn.z, 0.0, -sn.x)), sB = fl ? vec3(0.0,0.0,1.0) : normalize(cross(sn, sT)); if (sB.y < 0.0) sB = -sB;
-        vec2 su = vec2(dot(sP, sT), dot(sP, sB)) / ${size.toFixed(2)}; vec3 sr = pow(texture2D(sC, su).rgb, vec3(2.2)) / sM; sr = mix(vec3(dot(sr, vec3(0.333))), sr, 0.5); vec3 s2 = pow(texture2D(sC, su*0.13 + 0.37).rgb, vec3(2.2)) / sM;
+        vec3 sq = normalize(sNr); if (!gl_FrontFacing) sq = -sq; vec3 sn = normalize(cross(dFdx(sP), dFdy(sP))); if (dot(sn, cameraPosition - sP) < 0.0) sn = -sn; bool fl = abs(sn.y) > 0.92; float sa = floor(atan(sn.z, sn.x)*SNAP/6.2831853 + 0.5)*6.2831853/SNAP, se = floor(asin(clamp(sn.y, -1.0, 1.0))*SNAP/6.2831853 + 0.5)*6.2831853/SNAP; sn = vec3(cos(sa)*cos(se), sin(se), sin(sa)*cos(se)); vec3 sT = fl ? vec3(1.0,0.0,0.0) : normalize(vec3(sn.z, 0.0, -sn.x)), sB = fl ? vec3(0.0,0.0,1.0) : normalize(cross(sn, sT)); if (sB.y < 0.0) sB = -sB;
+        vec2 su = ${opts.uv ? 'sU.yx' : 'vec2(dot(sP, sT), dot(sP, sB))'} / ${size.toFixed(2)}; vec3 sr = pow(texture2D(sC, su).rgb, vec3(2.2)) / sM; sr = mix(vec3(dot(sr, vec3(0.333))), sr, 0.5); sr = mix(vec3(1.0), sr, ${(opts.grain ?? 1).toFixed(2)}); vec3 s2 = pow(texture2D(sC, su*0.13 + 0.37).rgb, vec3(2.2)) / sM;
         diffuseColor.rgb *= sr * mix(1.0, dot(s2, vec3(0.333)), ${(opts.soot ?? 0.45).toFixed(2)}); vec2 st = (texture2D(sN_, su).xy*2.0 - 1.0) * exp(-length(fwidth(su))*22.0); sW = normalize(sq + sT*st.x*0.8 + sB*st.y*0.8);`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(sW, 0.0)).xyz);');
   };

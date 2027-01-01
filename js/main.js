@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { patchShaders, makeSky, Sunlight, Film, SUN, SUN0, skyTurn, ATMO } from './film.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { initHeights, getH, Terrain, makeWater, Trees, makeBuildings, readBin, SURF, makeHills } from './world.js';
+import { initHeights, getH, carveMouths, Terrain, makeWater, Trees, makeBuildings, readBin, SURF, makeHills } from './world.js';
 import { Path, buildRailway } from './rail.js';
 import { buildTank, buildCoach, buildWagon, buildExpress, buildTender, parkWagons, Train, Smoke } from './trains.js';
 import { Sound } from './audio.js';
@@ -63,10 +63,11 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
 
   // ---- world
   const albedo = new THREE.Texture(aimg), splat = new THREE.Texture(pimg); albedo.needsUpdate = splat.needsUpdate = true;
-  const terrain = new Terrain(scene, albedo, splat, SURF, renderer);
   makeHills(scene, hills);
   const water = makeWater(scene, D, env);
   const path = new Path(D.track, D.track_step);
+  const mouth0 = D.tunnel[0] + 6, mouth1 = D.tunnel[1] - 6; carveMouths(path, [{ s: mouth0, dir: 1, platform: true }, { s: mouth1, dir: -1 }]);
+  const terrain = new Terrain(scene, albedo, splat, SURF, renderer, Array.from({ length: 33 }, (_, k) => { const p = path.at(mouth0 + (mouth1 - mouth0) * k / 32, 0, {}); return [p.x, p.y, p.z]; }));
   const rail = buildRailway(scene, D, path, renderer, bld);
   makeBuildings(scene, bld, far);
   const smoke = new Smoke(scene, 7000);
@@ -178,7 +179,8 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
       cap: ['Colinton', 'West Mills', 'Corn and paper mills in 1905, with a siding of their own across the river. Scott’s took them over in 1909 and stayed until the 1970s.'] },
     { m: [4870, 4093], d: 14, name: 'Colinton', fn: go_([4884, 4112, 40], [4920, 4076, 19], [4984, 3992, 3]), tags: [[4985, 4041, 13, 'Spylaw House', ''], [5022, 3934, 9, 'Colinton Station', ''], [4930, 3990, 4, 'Gillespie Road', '']],
       cap: [mi(ST['Colinton'].s), 'Colinton', 'The station lay below the village beside Spylaw Park. The engines were a special small-wheeled class, the ‘Balerno tanks’ or ‘Threepenny Bits’.'] },
-    { s: TUN[0] + 9, d: 12, tunnel: true, fn: () => { const b = P(head() - 15.5); return [V(b, 4.85), V(P(head() + 30), 3.0)]; }, cap: ['Into the dark', 'Colinton tunnel', 'A curving bore 150 yards long, now on the Water of Leith Walkway and painted with Stevenson’s “From a Railway Carriage”.'] },
+    { s: TUN[0] - 50, d: 8, tunnel: true, fn: (u) => [V(P(TUN[0] - 30 + 4 * u, -3.4), 2.9), V(P(TUN[0] + 6, -0.4), 3.1)], cap: ['Into the dark', 'Colinton tunnel', 'A curving bore 150 yards long, now on the Water of Leith Walkway and painted with Stevenson’s “From a Railway Carriage”.'] },
+    { s: TUN[0] - 12, d: 13, tunnel: true, fn: () => { const b = P(head() - 15.5); return [V(b, 4.85), V(P(head() + 30), 3.0)]; } },
     { s: TUN[1] + 30, d: 11, name: 'The Dell', fn: go_([5090, 3800, 40], [5104, 3796, 27], [5190, 3868, 4]), tags: [[5180, 3860, 20, 'Colinton Parish Church', ''], [5212, 3893, 30, 'Spylaw Mill', '']] },
     { m: [4976, 3530], d: 11, fn: go_([4930, 3490, 36], [4950, 3452, 27], [5080, 3400, 4]), tags: [[5112, 3400, 14, 'Kates Mill', 'paper']], cap: ['Colinton Dell', 'Through the gorge', 'The old trackbed is now the riverside walk.'] },
     { m: [5190, 3077], d: 14, name: 'Slateford', fn: go_([5088, 3070, 30], [5106, 3030, 17], [5146, 2946, 3]), tags: [[5150, 2925, 14, 'Union Canal', 'over the railway']],
@@ -317,7 +319,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
     scene.fog.density = 0.000088 + cityK * 0.00010;                       // Auld Reekie's own haze
     scene.fog.color.copy(ATMO.uHaze.value).lerp(new THREE.Color(0.86, 0.87, 0.88), cityK * 0.5);
     const trainInTunnel = s > TUN[0] && s - train.length < TUN[1] + 10;
-    loco.glow.intensity = (trainInTunnel ? 9 : 3) * (0.85 + 0.15 * Math.sin(st.t * 23) * Math.sin(st.t * 7));
+    loco.glow.intensity = (trainInTunnel ? 6 : 3) * (0.85 + 0.15 * Math.sin(st.t * 23) * Math.sin(st.t * 7));
     loco.head.intensity = trainInTunnel ? 260 : 0;
     smoke.mat.uniforms.uLight.value = 1.15 * (1 - inside * 0.93);
     smoke.mat.uniforms.fogColor.value.copy(scene.fog.color); smoke.mat.uniforms.fogDensity.value = scene.fog.density;

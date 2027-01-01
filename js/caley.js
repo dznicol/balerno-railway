@@ -12,7 +12,7 @@ export const mapper = (D) => (x, y) => [(x / 4 + 192 - D.w / 2) * D.mpp, (y / 4 
 
 export function buildCaley(scene, D, ctx) {
   const { folk, walkers } = ctx, w = mapper(D), out = {};
-  const red = surfaceMat('ashlar', [116, 82, 69], 2.1, { soot: 0.55, side: THREE.DoubleSide }), trim = surfaceMat('ashlar', [127, 91, 77], 3.4, { soot: 0.45, side: THREE.DoubleSide });
+  const red = surfaceMat('ashlar', [116, 82, 69], 2.1, { soot: 0.35, grain: 0.45, side: THREE.DoubleSide }), trim = surfaceMat('ashlar', [127, 91, 77], 3.4, { soot: 0.3, grain: 0.4, side: THREE.DoubleSide });
   const slate = surfaceMat('slate', [84, 88, 90], 2.5, { rough: 0.6, side: THREE.DoubleSide, soot: 0.3 }), lead = new THREE.MeshStandardMaterial({ color: 0x7f8a8c, roughness: 0.6, metalness: 0.2 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x1b2126, roughness: 0.1, metalness: 0.25, envMapIntensity: 1.5 }), sash = new THREE.MeshStandardMaterial({ color: 0xe6e1d3, roughness: 0.6 }), dark = new THREE.MeshStandardMaterial({ color: 0x2a211c, roughness: 1, envMapIntensity: 0.35, side: THREE.DoubleSide });
   const iron = new THREE.MeshStandardMaterial({ color: 0x1d2421, roughness: 0.55, metalness: 0.4 }), globe = new THREE.MeshStandardMaterial({ color: 0xf4f1e2, roughness: 0.25, envMapIntensity: 1.3 }), pot = new THREE.MeshStandardMaterial({ color: 0x9c6242, roughness: 0.9 }), glow = new THREE.MeshStandardMaterial({ color: 0xffe2b0, emissive: 0xffc070, emissiveIntensity: 3 });

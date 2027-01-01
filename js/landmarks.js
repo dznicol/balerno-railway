@@ -56,7 +56,7 @@ export function buildLandmarks(scene, D, lanes, ctx) {
   { const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.066, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }), bowl.length), m = new THREE.Matrix4(); bowl.forEach((b, i) => { im.setMatrixAt(i, m.makeTranslation(b[0], b[1], b[2])); im.setColorAt(i, new THREE.Color(b[3] ? 0xf0ecd8 : 0x1a1410)); }); im.castShadow = true; im.computeBoundingSphere(); scene.add(im); }
 
   // ---- Woodhall Terrace, sixteen houses: bays and steps to the street, and flat roofs railed with wrought iron
-  const ash = surfaceMat('ashlar', [178, 158, 122], 2.0, { soot: 0.45 }), rub = surfaceMat('rubble', [142, 128, 104], 2.2, { soot: 0.5 }), WT = lanes.woodhallterrace, o = {}, rails = [], mid = [];
+  const ash = surfaceMat('ashlar', [178, 158, 122], 1.7, { soot: 0.18, grain: 0.35 }), rub = surfaceMat('rubble', [142, 128, 104], 2.2, { soot: 0.5 }), WT = lanes.woodhallterrace, o = {}, rails = [], mid = [];
   const sash = (G, x, y, z, ry, wd, h) => { mesh(box(wd, h, 0.05), glass, G, x, y + h / 2, z, ry); for (const [a, b, c2, d2] of [[0, h / 2, wd, 0.07], [0, 0.04, wd, 0.08], [0, h - 0.04, wd, 0.08]]) mesh(box(c2, d2, 0.1), frame, G, x + a, y + b, z, ry); for (const e of [-0.5, 0, 0.5]) { const q = mesh(box(e ? 0.08 : 0.04, h, 0.09), frame, G, x + Math.cos(ry) * e * wd, y + h / 2, z - Math.sin(ry) * e * wd, ry); q.castShadow = false; } };
   const rail = (ax, ay, az, bx, bz, h, gap = 0.16) => rails.push([ax, ay, az, bx, bz, h, gap]);
   D.terrace.forEach((Q, hi) => {

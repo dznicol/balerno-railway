@@ -14,7 +14,9 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
   weirs, the Union Canal, 1,909 building outlines near the line, field boundaries, roads, woods and trees. The rail
   level comes from the spot heights and benchmarks printed beside the line, and modern elevation data is corrected to them.
 - **From written history and photographs.** The engine is a McIntosh 104 class 'Balerno tank' (1899, 4 ft 6 in wheels), its
-  details taken from photographs of the preserved sister type No. 419; six four-wheeled carriages; the timber stations;
+  details taken from photographs of the preserved sister type No. 419; six four-wheeled carriages; the timber station at Currie;
+  Juniper Green station from an Edwardian postcard, and Colinton's in the same style, with its platform running on almost to the
+  tunnel as in a later photograph (the tunnel's stone front is a typical design, not a copy);
   Currie's passing loop and footbridge. Princes Street Station's tracks, seven platforms and cab road follow the 1901 plan in the
   *Railway Magazine* laid over the map, its roof a 1908 photograph, and the Caledonian Hotel front photographs of 1901 and today
   (sculpture simplified). Trams there were hauled by cable, so there are no overhead wires.
@@ -36,7 +38,7 @@ The film is code: a three.js scene generated from the maps, with no hand-built 3
 2. **Build the ground.** Modern elevation data is corrected to the heights printed on the map.
 3. **Build the scene.** Outlines become walls, pitched roofs and chimneys. The engine and buildings with a known look are
    modelled in code from photographs, a postcard and written local history.
-4. **Render.** 10,920 frames at 3840x2160, each averaged from eight exposures (87,360 renders). The film is split at camera
+4. **Render.** 11,190 frames at 3840x2160, each averaged from eight exposures (89,520 renders). The film is split at camera
    cuts into four parts, rendered one after another on the GPU of an M4 Pro MacBook Pro in about 55 minutes, then joined
    without re-encoding. The sound is synthesised in code too.
 
