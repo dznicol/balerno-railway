@@ -19,11 +19,16 @@ export function buildLandmarks(scene, D, lanes, ctx) {
     mesh(box(2.2, 3.4, 3.4), wall, G, L / 2 + 1, 1.7 - 0.2, 0); const pr = mesh(gableGeo(), slateM, G, L / 2 + 1, 3.2); pr.scale.set(2.5, 1.9, 3.8); mesh(new THREE.ShapeGeometry(lancet(1.5, 1.9), 8), doorM[3], G, L / 2 + 2.13, 0, 0, Math.PI / 2);
     if (o.tower) { const [tw, th, tx, tz] = o.tower, T = new THREE.Group(); T.position.set(tx * L / 2, 0, tz * W / 2); G.add(T); mesh(box(tw, th + dn, tw), wall, T, 0, (th - dn) / 2); for (const q of [0.45, 0.72]) mesh(box(tw + 0.35, 0.3, tw + 0.35), trim, T, 0, th * q); for (let k = 0; k < 4; k++) { const ry = k * Math.PI / 2; for (const e of [-0.2, 0.2]) win(T, trim, Math.sin(ry) * tw / 2 + Math.cos(ry) * e * tw, th * 0.76, Math.cos(ry) * tw / 2 - Math.sin(ry) * e * tw, ry, 0.75, th * 0.11); } mesh(box(tw + 0.5, 0.5, tw + 0.5), trim, T, 0, th);
       if (o.spire) { mesh(new THREE.ConeGeometry(tw * 0.62, o.spire, 8).rotateY(Math.PI / 8), o.slateSpire ? slateM : wall, T, 0, th + o.spire / 2 + 0.2); } else for (const i of [-1, 1]) for (const j of [-1, 1]) { mesh(box(0.7, 1.3, 0.7), trim, T, i * (tw / 2 - 0.2), th + 0.7, j * (tw / 2 - 0.2)); mesh(new THREE.ConeGeometry(0.45, 1.1, 4).rotateY(0.785), trim, T, i * (tw / 2 - 0.2), th + 1.9, j * (tw / 2 - 0.2)); } if (!o.spire) { const c = mesh(gableGeo(true), slateM, T, 0, th + 0.2); c.scale.set(tw - 0.6, 2.2, tw - 0.6); } }
+    if (o.cross) { mesh(box(0.16, 1.7, 0.16), trim, G, L / 2 - 0.3, H + rh + 1.1); mesh(box(0.16, 0.16, 0.95), trim, G, L / 2 - 0.3, H + rh + 1.35); }
     if (o.bellcote) { mesh(box(0.8, 2.6, 2.2), trim, G, L / 2 - 0.4, H + rh + 1.1); mesh(new THREE.ConeGeometry(1.3, 2.2, 4).rotateY(0.785), trim, G, L / 2 - 0.4, H + rh + 3.4); mesh(new THREE.SphereGeometry(0.4, 10, 8), iron, G, L / 2, H + rh + 1.3); }
     G.position.set(x, y, z); G.rotation.y = a; scene.add(G); return [x, y, z];
   };
-  const red = surfaceMat('ashlar', [134, 82, 64], 2.2, { soot: 0.45 }), grey = surfaceMat('rubble', [146, 134, 112], 2.4, { soot: 0.6 }), buff = surfaceMat('ashlar', [176, 158, 126], 2.2, { soot: 0.5 });
-  church([3854.4, 4283], [12.4, 16.5], 25, 11.3, red, { h: 7, pitch: 0.62, tower: [4.6, 15.5, 0.82, 1.18] });
+  const red = surfaceMat('ashlar', [126, 84, 68], 2.2, { soot: 0.45 }), grey = surfaceMat('rubble', [146, 134, 112], 2.4, { soot: 0.6 }), buff = surfaceMat('ashlar', [176, 158, 126], 2.2, { soot: 0.5 });
+  // St Margaret's, 1896: between Lanark Road and the station, its ridge along the road and a cross on the west gable, as on the old
+  // station postcard. It is later than the map, so its exact plan is a guess. The hall beside it still stands.
+  church([3898, 4282], [-68, 49], 20, 10.5, red, { h: 7, pitch: 0.66, tower: [4, 15, -0.72, 1.3], cross: true });
+  { const [x, z] = w(3910, 4274.6), G = new THREE.Group(), y = getH(x, z); mesh(box(9, 8, 7.5), red, G, 0, 1); const r = mesh(gableGeo(), slateM, G, 0, 5); r.scale.set(9.5, 3.6, 8.2); for (const k of [-2.6, 0, 2.6]) for (const s of [-1, 1]) win(G, red, k, 1.4, s * 3.75, s > 0 ? 0 : Math.PI, 0.9, 1.9); G.position.set(x, y, z); G.rotation.y = Math.atan2(-49, -68); scene.add(G); }
+  church([3854.4, 4283], [12.4, 16.5], 25, 11.3, grey, { h: 5.5, pitch: 0.55, trim: buff, bellcote: true });                                  // the older church marked on the map, across the road
   church([3995.4, 4174.5], [40, 55], 27, 17, grey, { h: 8, pitch: 0.58, trim: buff, bellcote: true });
   church([2762.9, 5021.7], [-19, 7.8], 22, 13.5, grey, { h: 7.2, pitch: 0.5, trim: buff, tower: [4.8, 15, 1.1, 0], spire: 7.5, slateSpire: true });
   church([5183.2, 3861.2], [-14.4, 5.6], 20, 13.5, grey, { h: 7.5, pitch: 0.5, trim: buff, tower: [5, 17, 1.12, 0] });

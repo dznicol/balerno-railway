@@ -16,7 +16,8 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
 - **From written history and photographs.** The engine is a McIntosh 104 class 'Balerno tank' (1899, 4 ft 6 in wheels), its
   details taken from photographs of the preserved sister type No. 419; six four-wheeled carriages; the timber stations;
   Currie's passing loop and footbridge; Princes Street's seven platforms.
-- **From village history.** The bowling greens and manse, St Margaret's, Kinleith's 280 ft chimney and the sixteen houses of
+- **From village history.** The bowling greens and manse, St Margaret's (1896, placed from its later site and an Edwardian
+  postcard; its plan is a guess), Kinleith's 280 ft chimney and the sixteen houses of
   old Woodhall Terrace (their plots are from modern mapping; the date of each house, and the design of the fronts and roofs,
   are guesswork).
 - **Invented.** Building heights, materials and colours, roof shapes, tree species, crops, people, the timetable and the
