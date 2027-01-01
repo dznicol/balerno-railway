@@ -179,7 +179,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
     { m: [4976, 3530], d: 11, fn: go_([4930, 3490, 36], [4950, 3452, 27], [5080, 3400, 4]), tags: [[5112, 3400, 14, 'Kates Mill', 'paper']], cap: ['Colinton Dell', 'Through the gorge', 'The old trackbed is now the riverside walk.'] },
     { m: [5190, 3077], d: 14, name: 'Slateford', fn: go_([5088, 3070, 30], [5106, 3030, 17], [5146, 2946, 3]), tags: [[5150, 2925, 14, 'Union Canal', 'over the railway']],
       cap: ['Redhall', 'Under the road, under the canal', 'The branch dips below Lanark Road and then the Union Canal, and joins the main line.'] },
-    { s: via.s0 - 150, d: 14, fn: (u) => [slatefordCam.clone(), new THREE.Vector3().lerpVectors(V(viaMid, 0), V(P(head() - 20), 0), 0.12 + 0.4 * u)], tags: [[5470, 2643, 9, 'Railway viaduct', ''], [5508, 2650, 20, 'Slateford Aqueduct', 'opened 1822']],
+    { s: via.s0 - 30, d: 14, fn: (u) => [slatefordCam.clone(), new THREE.Vector3().lerpVectors(V(viaMid, 0), V(P(head() - 20), 0), 0.12 + 0.4 * u)], tags: [[5470, 2643, 9, 'Railway viaduct', ''], [5492, 2663, 20, 'Slateford Aqueduct', 'opened 1822']],
       cap: ['Slateford', 'Viaduct and aqueduct', 'Railway and canal cross the Water of Leith side by side. Both are still in use.'] },
     { m: [6500, 1668], d: 12, name: 'Edinburgh', fn: go_([6440, 1716, 50], [6462, 1690, 38], [6545, 1560, 12]), tags: [[6515, 1564, 42, 'St Michael’s Church', ''], [6600, 1462, 10, 'Caledonian Brewery', '']],
       cap: ['West Edinburgh', 'Slateford Road', 'Tenements, breweries and the tower of St Michael’s, with the Castle ahead.'] },
