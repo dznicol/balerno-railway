@@ -19,4 +19,3 @@ wood=dens>0.105; wood=nd.binary_opening(wood,iterations=4); wood=nd.binary_closi
 print('fields',mk.max(),'wood %',round(wood.mean()*100,1)); np.savez_compressed('fields.npz',lab=lab2.astype(np.int32),lines=L>0,wood=wood)
 np.save('treesyms.npy',np.c_[cen[sym],st[sym,4]].astype(np.float32)); print('tree symbols',sym.sum())
 rng=np.random.default_rng(0); pal=rng.integers(70,210,(mk.max()+1,3)); v=pal[lab2].astype(np.uint8); v[wood]=[20,80,20]; v[L>0]=255
-Image.fromarray(v[1500:2900,300:3000]).resize((1350,700)).save('/private/tmp/claude-501/s/057973386329/scratchpad/fl.png')

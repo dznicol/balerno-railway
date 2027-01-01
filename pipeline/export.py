@@ -127,5 +127,3 @@ sc=dict(mpp=MPP,mpp_h=M,w=W,h=H,track=[[r2(p[0]),round(float(y),3),r2(p[1])] for
  chimneys=[[*[round(float(v),1) for v in w([(x,y)])[0]],h_,r_] for x,y,h_,r_ in ch],roads=dict(princes=w([(7462,448),(7590,397),(7900,262)]).tolist(),lothian=w([(7462,448),(7490,593),(7505,800),(7525,1010)]).tolist()),
  landmarks=dict(stmary=w([(7040,590)])[0].tolist(),stcuthbert=w([(7605,480)])[0].tolist(),stjohn=w([(7498,441)])[0].tolist(),currie_kirk=w([(2762,5018)])[0].tolist(),colinton_kirk=w([(5120,3868)])[0].tolist(),craiglockhart_hydro=W_(55.9190,-3.2385).tolist()))
 json.dump(sc,open(f'{OUT}/scene.json','w'),separators=(',',':'))
-Image.fromarray(np.clip(alb,0,255).astype(np.uint8)).resize((1152,896),Image.LANCZOS).save('/private/tmp/claude-501/s/057973386329/scratchpad/alb.png'); c=topx(w([(4950,3900)]))[0].astype(int); c2=topx(w([(7000,1000)]))[0].astype(int)
-o=Image.new('RGB',(1600,800)); [o.paste(Image.fromarray(np.clip(alb[q[1]-250:q[1]+250,q[0]-250:q[0]+250],0,255).astype(np.uint8)).resize((800,800)),(k*800,0)) for k,q in enumerate((c,c2))]; o.save('/private/tmp/claude-501/s/057973386329/scratchpad/alb2.png')

@@ -11,7 +11,7 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
 
 - **From the maps.** The Ordnance Survey 25-inch sheets of c.1892-1905, read at 0.33 m a pixel: the railway's exact line
   (snapped to the printed rails), stations, the 150-yard tunnel, bridges, sidings and yards, the Water of Leith and its
-  weirs, the Union Canal, about 2,100 building outlines near the line, field boundaries, roads, woods and trees. The rail
+  weirs, the Union Canal, 1,914 building outlines near the line, field boundaries, roads, woods and trees. The rail
   level comes from the spot heights and benchmarks printed beside the line, and modern elevation data is corrected to them.
 - **From written history and photographs.** The engine is a McIntosh 104 class 'Balerno tank' (1899, 4 ft 6 in wheels), its
   details taken from photographs of the preserved sister type No. 419; six four-wheeled carriages; the timber stations;
@@ -23,6 +23,32 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
 - **Invented.** Building heights, materials and colours, roof shapes, tree species, crops, people, the timetable and the
   camera work. Farther than about 450 m from the line buildings are plain blocks, and east of the map sheet the Old and New
   Towns are filled in by rule. The automatic reading of the maps makes some mistakes.
+
+## How it was made
+
+The film is code: a three.js scene generated from the maps, with no hand-built 3D model files.
+
+1. **Read the maps.** About 2,800 zoom-18 map tiles cover the line. Scripts pick out buildings, water, roads, woods and field
+   edges; the railway is snapped to its printed rails. Roads, weirs and yards were traced by hand from the map, and wrongly
+   read shapes (lettering, hedgerow trees) were taken out after checking.
+2. **Build the ground.** Modern elevation data is corrected to the heights printed on the map.
+3. **Build the scene.** Outlines become walls, pitched roofs and chimneys. The engine and buildings with a known look are
+   modelled in code from photographs, a postcard and written local history.
+4. **Render.** 10,620 frames at 3840x2160, each averaged from eight exposures (84,960 renders). The film is split at camera
+   cuts into four parts, rendered one after another on the GPU of an M4 Pro MacBook Pro in about 55 minutes, then joined
+   without re-encoding. The sound is synthesised in code too.
+
+| In the scene | |
+|---|---|
+| Railway in the film | 12.6 km |
+| Detailed buildings near the line | 1,914 |
+| Simpler buildings farther off | 7,636 (5,398 of them filled in by rule, east of the map sheet) |
+| Trees | about 52,000 |
+| Bushes and hedge plants | about 250,000 |
+| Weirs on the Water of Leith | 15 |
+| Camera shots | 26 |
+
+Spotted a mistake? Please open an issue; corrections will go into later versions.
 
 ## View it
 
