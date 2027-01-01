@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { patchShaders, makeSky, Sunlight, Film, SUN, ATMO } from './film.js';
+import { patchShaders, makeSky, Sunlight, Film, SUN, SUN0, skyTurn, ATMO } from './film.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { initHeights, getH, Terrain, makeWater, Trees, makeBuildings, readBin, SURF, makeHills } from './world.js';
 import { Path, buildRailway } from './rail.js';
@@ -52,6 +52,9 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
 
   // ---- a real sky, its sun in the west-south-west; the same sky lights the shadows and shows in windows and water
   const sky = makeSky(hdr); const pm = new THREE.PMREMGenerator(renderer), skyScene = new THREE.Scene(); skyScene.add(sky); const env = pm.fromScene(skyScene, 0.01, 0.1, 1000).texture; scene.add(sky);
+  // the last scene is an early summer morning, when the sun reaches the north-facing station front
+  const DAWN = new THREE.Vector3(Math.sin(1.33) * Math.cos(0.5), Math.sin(0.5), -Math.cos(1.33) * Math.cos(0.5)), lightAt = (v) => { SUN.copy(v); sky.material.uniforms.uRot.value = skyTurn(); };
+  lightAt(DAWN); const envDawn = pm.fromScene(skyScene, 0.01, 0.1, 1000).texture; lightAt(SUN0); scene.add(sky); let dawn = false;
   scene.environment = env;
   scene.fog = new THREE.FogExp2(ATMO.uHaze.value.clone(), 0.000105);
   const sun = new Sunlight(scene, RENDER ? 6144 : 4096);
@@ -78,14 +81,15 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   const wk = [['C R', '#5c5f61'], ['COAL', '#5a2a22'], ['C R', '#5c5f61', true], ['N B R', '#6d6a60'], ['KINLEITH', '#4a4f3c'], ['C R', '#4f3a2c', true]].map(a => buildWagon(...a)), yp = rail.yard, spots = [];
   const rake = (path, s0, s1, off, seed, gap = 0.12) => { let k = seed, s = s0; while (s < s1 - 3) { const v = Math.abs(Math.sin(k++ * 57.3 + seed)); if (v < gap) { s += 14 + 30 * v; continue; } spots.push({ path, s: s + 3, off, k: Math.floor(v * 599) % wk.length }); s += 6.2; } };
   rake(yp, 100, yp.len - 16, 4.5, 3); rake(yp, 130, yp.len - 32, 9, 8); rake(yp, 95, yp.len * 0.55, -4.5, 12, 0.3);
-  rail.sidings.forEach((p, k) => rake(p, 4, p.len - 8, 0, 20 + k * 7, k % 3 ? 0.16 : 0.55));
+  for (const kind of ['coal', 'goods']) rail.depot.forEach((p, k) => { if (p.kind === kind) rake(p, p.park, p.len - 6, 0, 20 + k * 7, k % 3 ? 0.14 : 0.4); });
   parkWagons(scene, wk, spots);
+  // carriages in the sidings beside the depot and the station
+  { const cs = ['third', 'compo', 'brake', 'first'].map(k => buildCoach(k, true)), sp = []; let n = 0; rail.depot.filter(p => p.kind === 'coach').forEach((p, k) => { const m = [7, 5, 8, 4, 7, 6, 3][k]; for (let i = 0; i < m; i++) { const s = p.len - 9 - i * 14.9; if (s > p.park + 8) sp.push({ path: p, s, off: 0, k: n++ % 4 }); } }); parkWagons(scene, cs, sp); }
   // stabled stock at Princes Street
-  const ENDS = rail.ENDS;
-  new Train(scene, path, [buildCoach('third', true), buildCoach('first', true), buildCoach('third', true), buildCoach('brake', true)], { off: -12.6 }).place(ENDS - 1.5, 0);
-  new Train(scene, path, [buildCoach('brake', true), buildCoach('compo', true), buildCoach('third', true), buildCoach('third', true), buildCoach('brake', true)], { off: 19.2 }).place(ENDS - 1.5, 0);
-  new Train(scene, path, [buildCoach('brake'), buildCoach('third'), buildCoach('third'), buildCoach('compo'), buildCoach('brake')], { off: -24.2 }).place(ENDS - 1.5, 0);
-  new Train(scene, path, [buildTank('419')], { off: 15.4 }).place(ENDS - 60, 0);
+  const ENDS = rail.ENDS, R_ = rail.road, set = (k, l) => new Train(scene, path, l, { off: R_[k].off }).place(R_[k].s1 - 1.5, 0), coach = (a) => a.map(k => buildCoach(k, true));
+  set('b1l', coach(['third', 'first', 'third', 'brake'])); set('b3l', coach(['brake', 'compo', 'third', 'third', 'brake'])); set('p1', [buildCoach('brake'), buildCoach('third'), buildCoach('third'), buildCoach('compo'), buildCoach('brake')]); set('bay', coach(['third', 'brake']));
+  new Train(scene, path, [buildTank('419')], { off: R_.b3r.off }).place(R_.b3r.s1 - 50, 0);
+  rail.carriage.forEach((c, k) => { if (k % 5 !== 3) new Train(scene, path, coach(['brake', 'third', 'compo', 'third', 'first', 'brake'].slice(k % 3)), { off: c.off }).place(c.s1 - 3, 0); });
   // westbound express on the other main-line track
   const ex = buildExpress('766');
   const express = new Train(scene, path, [ex, buildTender(), ...['brake', 'third', 'first', 'compo', 'third', 'brake'].map(k => buildCoach(k, true))], { dir: -1, off: 3.65 });
@@ -93,7 +97,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   // ---- timetable: speed limit along the line, braking curves, then integrate
   const J = D.junction, TUN = D.tunnel, L = path.len;
   const sStart = ST['Balerno'].s + ST['Balerno'].len / 2 - 6;
-  const sStop = ENDS - 4;
+  const sStop = ENDS - 13;
   const N = Math.ceil(L) + 2, vlim = new Float32Array(N);
   const zone = (s, c, half, v, cur) => Math.abs(s - c) < half ? Math.min(cur, v) : cur;
   for (let s = 0; s < N; s++) {
@@ -184,8 +188,8 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
     { m: [6500, 1668], d: 12, name: 'Edinburgh', fn: go_([6440, 1716, 50], [6462, 1690, 38], [6545, 1560, 12]), tags: [[6515, 1564, 42, 'St Michael’s Church', ''], [6600, 1462, 10, 'Caledonian Brewery', '']],
       cap: ['West Edinburgh', 'Slateford Road', 'Tenements, breweries and the tower of St Michael’s, with the Castle ahead.'] },
     { m: [7030, 1064], d: 11, fn: go_([6990, 1066, 58], [7020, 1036, 46], [7128, 830, 14]), tags: [[7040, 590, 86, 'St Mary’s Cathedral', '']] },
-    { s: ENDS - 120, d: 24, name: 'Princes Street', fn: () => { const f = P(head() - 13); return [V(P(head() + 11, 4.0), 2.9), V(f, 2.5)]; }, cap: ['Journey’s end', 'Princes Street Station', 'The Caledonian Railway’s Edinburgh terminus. It closed in 1965.'] },
-    { sim: tArrive + 4, d: 26, fn: (u) => { const a = 2.62 + u * 0.55, d = 175 + u * 190; return [new THREE.Vector3(hotel.x + Math.cos(a) * d, hotel.y + 34 + u * 62, hotel.z + Math.sin(a) * d), new THREE.Vector3().lerpVectors(hotel, castle, 0.10 + 0.30 * u).setY(hotel.y + 4 + u * 18)]; }, tags: [], cap: ['Today', 'The Caledonian', 'Platforms and train shed are gone and the branch is a riverside walk, but the red sandstone hotel still stands.'] },
+    { s: ENDS - 120, d: 24, name: 'Princes Street', fn: () => { const f = P(head() - 13); return [V(P(head() + 11, 4.0), 2.9), V(f, 2.5)]; }, cap: ['Journey’s end', 'Princes Street Station', 'The Caledonian Railway’s Edinburgh terminus, with seven platforms and a cab road between them.'] },
+    { sim: tArrive + 4, d: 36, dawn: true, name: 'The West End', clear: [[7400, 440, 30], [7464, 422, 32], [7436, 431, 20], [7448, 424, 20], [7368, 458, 30], [7500, 420, 20], [7480, 428, 16]], fn: (u) => { const v = Math.min(1, u / 0.62), e = v * v * (3 - 2 * v), a = X(L3(7484, 7474, e), L3(430.5, 437, e), L3(3.4, 2.5, e)), q = Math.min(1, Math.max(0, (u - 0.1) / 0.34)), g = q * q * (3 - 2 * q), b = X(7436, 437.5, 7).lerp(rail.caley.front(3.5, 0, L3(14, 17.5, e)), g); return [a, b]; }, tags: [], cap: ['The West End, 1905', 'Princes Street Station', 'Passengers and cabs came in through the three arches below the Caledonian Hotel, opened in 1903. The station closed in 1965; the hotel still stands.'] },
   ];
   let END = 0; shots.forEach(q => { q.sim0 = q.sim ?? timeAt(q.s ?? sAt(...q.m)); q.t0 = END; END += q.d; q.t1 = END; q.cut = true; });
   const shotAt = (tt) => Math.max(0, shots.findLastIndex(q => q.t0 <= tt + 1e-6)), simOf = (tt, k = shotAt(tt)) => shots[k].sim0 + tt - shots[k].t0;
@@ -195,9 +199,10 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
     for (let f = 0; f <= Math.min(l * 0.9, 190); f += 9) { const p = a.clone().addScaledVector(d, f / l); if (p.y - getH(p.x, p.z) > 26) continue; const key = `${Math.round(p.x / 5)},${Math.round(p.z / 5)}`; if (!cl[key]) { cl[key] = 1; clearings.push([p.x, p.z, f < 12 ? 9 : 6]); } } }
   const sight = []; shots.forEach((q, k) => { (q.clear || []).forEach(([x, y, r]) => { const [a, b] = mw(x, y); for (let i = -r; i <= r; i += 8) for (let j = -r; j <= r; j += 8) clearings.push([a + i, b + j, 9]); }); [cur.s] = stateAt(q.sim0 + q.d * 0.6); for (const uu of [0.15, 0.5, 0.9]) { const [a] = q.fn(uu); for (const t of [...(q.tags || []).map(t => X(t[0], t[1], 2)), V(P(cur.s), 1), V(P(cur.s - 30), 1)]) { const d = t.clone().sub(a), l = d.length(); if (l > 420) continue; for (let f = 0; f < l - 4; f += 6) { const p = a.clone().addScaledVector(d, f / l); if (p.y - getH(p.x, p.z) < 19) clearings.push([p.x, p.z, 7.5]); } } } });
   const cgrid = new Map(); clearings.forEach(c => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = `${Math.floor(c[0] / 12) + i},${Math.floor(c[1] / 12) + j}`; (cgrid.get(k) || cgrid.set(k, []).get(k)).push(c); } });
-  const termP = P(ENDS - 120), kept = []; for (let i = 0; i < treesL.length; i += 4) { const x = treesL[i], z = treesL[i + 1], c = treesL[i + 3] > 6 ? null : cgrid.get(`${Math.floor(x / 12)},${Math.floor(z / 12)}`); if (Math.hypot(x - termP.x, z - termP.z) < 150) continue; if (treesL[i + 3] < 7 && D.stations.some(S => { const p = P(S.s); return S.kind === 'branch' && (p.x - x) ** 2 + (p.z - z) ** 2 < 62 * 62; })) continue; if (!c || !c.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < q[2] ** 2)) kept.push(x, z, treesL[i + 2], treesL[i + 3]); }
+  const termP = P(ENDS - 120), WE = X(7455, 435, 0), kept = []; for (let i = 0; i < treesL.length; i += 4) { const x = treesL[i], z = treesL[i + 1]; if (Math.hypot(x - WE.x, z - WE.z) < 55) continue; const c = treesL[i + 3] > 6 ? null : cgrid.get(`${Math.floor(x / 12)},${Math.floor(z / 12)}`); if (Math.hypot(x - termP.x, z - termP.z) < 150) continue; if (treesL[i + 3] < 7 && D.stations.some(S => { const p = P(S.s); return S.kind === 'branch' && (p.x - x) ** 2 + (p.z - z) ** 2 < 62 * 62; })) continue; if (!c || !c.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < q[2] ** 2)) kept.push(x, z, treesL[i + 2], treesL[i + 3]); }
   // rough grass and nettles along the lineside
   for (let ss = 10; ss < J; ss += 0.055) { const v = Math.sin(ss * 127.1) * 43758.5, h = v - Math.floor(v), v2 = Math.sin(ss * 311.7) * 24634.6, g = v2 - Math.floor(v2), off = (g > 0.5 ? 1 : -1) * (3.9 + 13 * h * h); if (ss > TUN[0] - 4 && ss < TUN[1] + 4 || D.stations.some(S => Math.abs(S.s - ss) < S.len / 2 + 8 && Math.abs(off) < 14)) continue; const o = path.at(ss, off, {}); if (Math.abs(getH(o.x, o.z) - o.y) > 12) continue; const w = riverPt(o.x, o.z); if (Math.hypot(w[0] - o.x, w[2] - o.z) < w[3] / 2 + 1) continue; kept.push(o.x, o.z, (h * 7 % 1) > 0.965 ? 0.6 + 0.4 * g : 0.22 + 0.42 * ((g * 13) % 1), (h * 7 % 1) > 0.965 ? 9 : 8); }
+  rail.caley.t0 = tArrive + 4;
   const trees = new Trees(scene, new Float32Array(kept), kinds, [], SUN);
 
   const captions = shots.filter(q => q.cap).map(q => ({ t0: q.t0 + (q.t0 ? 0.7 : 7.9), len: Math.min(11, q.d - 1.6), when: q.cap[0], title: q.cap[1], text: q.cap[2] }));
@@ -253,7 +258,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   let inside = 0, subK = 0, shot0 = 0; const EXPO = 0.92;
 
   const SUB = +(Q.get('sub') || 4);
-  function frame() { const d = Math.min(0.05, clock.getDelta()); film.frame(1, () => step(d), EXPO * (1 + inside * 1.6), st.t); requestAnimationFrame(frame); }
+  function frame() { const d = Math.min(0.05, clock.getDelta()); film.frame(1, () => step(d), EXPO * (dawn ? 1.16 : 1) * (1 + inside * 1.6), st.t); requestAnimationFrame(frame); }
   function step(rdt, tSet) {
     const dt = tSet !== undefined ? tSet - st.t : (st.playing ? rdt * st.speed : 0);
     st.t = Math.min(END, st.t + dt);
@@ -305,6 +310,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
     inside += (ins - inside) * Math.min(1, rdt * 4);
     const f = st.cam === 'cine' ? camTgt : focusNow, dist = camera.position.distanceTo(f), fwd = tmp.copy(f).sub(camera.position).normalize();
     const nearC = dist < 130 ? f.clone().lerp(camera.position, 0.25) : f.clone(), midC = camera.position.clone().addScaledVector(fwd, Math.min(dist, 330) * 0.9), farC = camera.position.clone().addScaledVector(fwd, 1900); midC.y = f.y; farC.y = f.y; nearC.y = Math.min(nearC.y, f.y + 20);
+    { const dw = st.cam === 'cine' && !!shots[sh].dawn; if (dw !== dawn) { dawn = dw; lightAt(dawn ? DAWN : SUN0); scene.environment = dawn ? envDawn : env; sun.turn(); } }
     sun.update(subK, nearC, midC, farC, Math.min(110, Math.max(34, dist * 0.62)), dist > 160 ? 520 : 330);
     camera.near = Math.min(3, Math.max(0.35, Math.min(dist * 0.02, (camera.position.y - getH(camera.position.x, camera.position.z)) * 0.08)));
     const cityK = THREE.MathUtils.smoothstep(camera.position.x, 1500, 4200);
@@ -365,7 +371,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
     const miles = Math.max(0, (s - sStart) / 1609.34);
     readout.textContent = `${Math.round(v * 2.237)} mph · ${miles.toFixed(1)} miles from Balerno`;
 
-    rail.roads.traffic.update(simT);
+    rail.roads.traffic.update(simT); rail.caley.update(simT); rail.walk(simT);
     tags.forEach((g, i) => { const on = tagShot[i] === sh && st.cam === 'cine', a = st.t - A.t0 - (A.tagAt || 1.4), e = A.t1 - st.t - 0.5; g.material.opacity = on ? Math.max(0, Math.min(1, a / 0.8, e / 0.6)) : 0; g.visible = g.material.opacity > 0; });
 
     terrain.update(camera, RENDER ? 9999 : 6);
@@ -410,7 +416,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
     window.__render = {
       END,
       W: film.w, H: film.h, sim: (i, fps) => { subK = 0; const t = Math.min(END, i / fps); step(Math.max(1e-4, t - st.t), t); return st.t; },
-      frame: (i, fps, N = SUB) => { const t0 = Math.min(END, i / fps); film.frame(N, (k) => { subK = k; const t = Math.min(END, t0 + 0.5 * k / N / fps); step(Math.max(1e-4, t - st.t), t); }, EXPO * (1 + inside * 1.6), t0); titles(t0); return st.t; },
+      frame: (i, fps, N = SUB) => { const t0 = Math.min(END, i / fps); film.frame(N, (k) => { subK = k; const t = Math.min(END, t0 + 0.5 * k / N / fps); step(Math.max(1e-4, t - st.t), t); }, EXPO * (dawn ? 1.16 : 1) * (1 + inside * 1.6), t0); titles(t0); return st.t; },
       // frames go to the local render server over a socket, at most three in flight
       open: (url) => new Promise((ok, no) => { const w = window.__ws = new WebSocket(url); window.__fl = 0; w.onopen = () => ok(1); w.onerror = no; w.onmessage = () => { window.__fl--; if (window.__wk) { const f = window.__wk; window.__wk = null; f(); } }; }),
       send: async () => { const px = window.__px || (window.__px = new Uint8Array(film.w * film.h * 1.5)); film.yuv(px); while (window.__fl > 2) await new Promise(r => { window.__wk = r; }); window.__fl++; window.__ws.send(px); },

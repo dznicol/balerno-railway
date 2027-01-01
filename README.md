@@ -11,11 +11,13 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
 
 - **From the maps.** The Ordnance Survey 25-inch sheets of c.1892-1905, read at 0.33 m a pixel: the railway's exact line
   (snapped to the printed rails), stations, the 150-yard tunnel, bridges, sidings and yards, the Water of Leith and its
-  weirs, the Union Canal, 1,914 building outlines near the line, field boundaries, roads, woods and trees. The rail
+  weirs, the Union Canal, 1,909 building outlines near the line, field boundaries, roads, woods and trees. The rail
   level comes from the spot heights and benchmarks printed beside the line, and modern elevation data is corrected to them.
 - **From written history and photographs.** The engine is a McIntosh 104 class 'Balerno tank' (1899, 4 ft 6 in wheels), its
   details taken from photographs of the preserved sister type No. 419; six four-wheeled carriages; the timber stations;
-  Currie's passing loop and footbridge; Princes Street's seven platforms.
+  Currie's passing loop and footbridge. Princes Street Station's tracks, seven platforms and cab road follow the 1901 plan in the
+  *Railway Magazine* laid over the map, its roof a 1908 photograph, and the Caledonian Hotel front photographs of 1901 and today
+  (sculpture simplified). Trams there were hauled by cable, so there are no overhead wires.
 - **From village history.** The bowling greens and manse, St Margaret's (1896, placed from its later site and an Edwardian
   postcard; its plan is a guess), Kinleith's 280 ft chimney and the sixteen houses of
   old Woodhall Terrace (their plots are from modern mapping; the date of each house, and the design of the fronts and roofs,
@@ -34,15 +36,15 @@ The film is code: a three.js scene generated from the maps, with no hand-built 3
 2. **Build the ground.** Modern elevation data is corrected to the heights printed on the map.
 3. **Build the scene.** Outlines become walls, pitched roofs and chimneys. The engine and buildings with a known look are
    modelled in code from photographs, a postcard and written local history.
-4. **Render.** 10,620 frames at 3840x2160, each averaged from eight exposures (84,960 renders). The film is split at camera
+4. **Render.** 10,920 frames at 3840x2160, each averaged from eight exposures (87,360 renders). The film is split at camera
    cuts into four parts, rendered one after another on the GPU of an M4 Pro MacBook Pro in about 55 minutes, then joined
    without re-encoding. The sound is synthesised in code too.
 
 | In the scene | |
 |---|---|
 | Railway in the film | 12.6 km |
-| Detailed buildings near the line | 1,914 |
-| Simpler buildings farther off | 7,636 (5,398 of them filled in by rule, east of the map sheet) |
+| Detailed buildings near the line | 1,909 |
+| Simpler buildings farther off | 7,654 (about 5,400 of them filled in by rule, east of the map sheet) |
 | Trees | about 52,000 |
 | Bushes and hedge plants | about 250,000 |
 | Weirs on the Water of Leith | 15 |

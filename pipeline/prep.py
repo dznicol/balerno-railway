@@ -313,7 +313,7 @@ for st in stations:
     k = np.abs(s - st['s']) < st['len'] / 2 + 12
     if st['kind'] == 'branch': wside = np.where(lat * st['side'] > 0, 11.5, 3.4 if st['name'] != 'Currie' else 9.5)
     elif st['kind'] == 'main': wside = 11.0
-    else: wside = 40.0
+    else: wside = 12.0
     hw = np.where(k, np.maximum(hw, wside), hw)
 grade(c, d, prof[i] - 0.40, hw, keep=inT(s), nofill=in_bridge(s))
 c, d, i = bandq(Y, 60); grade(c, d, yz[i] - 0.22, np.where(ys_[i] > 45, 15.0, 3.5))
@@ -387,6 +387,20 @@ rb = [dict(s=sLB, dir=u((1430, 5525), (1500, 5498)), w=9, name='Lanark Road, Bal
       dict(s=sm(7299, 797), dir=u((7265, 780), (7340, 805)), w=22, name='Morrison Street')]
 for b_, nm in zip(rb[:3], ('lanark', 'lanark', 'gillespie')): b_.update(road=nm, deck=deck(nm, b_['s']), dir=rdir(nm, b_['s'])); print('over', b_['name'], 'clear', round(b_['deck'] - float(prof[int(b_['s'] / 2)]), 2), 'm')
 sid = [[[round(float(a_), 1), round(float(b_), 1)] for a_, b_ in resample(smooth(catmull(mos2w(p), 12), 5), 6)[0]] for p in TR.SIDINGS]
+# every siding starts on the line it leaves: a tangent lead-in on that line, then the traced points
+def leadin(at, off, pts, rev=0):
+    i = nearest_idx(T, M(*at)); q = [T[j] + nor[j] * off for j in ((i + 12, i + 6, i) if rev else (i - 12, i - 6, i))]
+    r = resample(smooth(catmull(np.r_[q, mos2w(pts)], 14), 5), 2)[0]; return r
+on_track = cKDTree(T)
+def lifted(P): return [[round(float(a), 2), round(float(prof[i]), 3), round(float(b), 2)] for (a, b), i in zip(P, on_track.query(P)[1])]
+depot = [dict(kind=q['kind'], p=lifted(leadin(q['at'], q['off'], q['p'], q.get('rev', 0)) if 'at' in q else resample(smooth(catmull(mos2w(q['p']), 14), 5), 2)[0])) for q in TR.DEPOT + TR.GOODS]
+# wagons stand only where a siding is clear of its neighbours and of the running lines
+for q in depot:
+    P = np.array(q['p'])[:, [0, 2]]; oth = cKDTree(np.concatenate([np.array(r['p'])[:, [0, 2]] for r in depot if r is not q])); bad = np.where((oth.query(P)[0] < 3.1) | (on_track.query(P)[0] < 9))[0]; q['park'] = int(bad[-1] * 2 + 6) if len(bad) else 6
+def table(at, off, pts):      # a station road as metres right of the running line, every 4 m along it
+    P = leadin(at, off, pts); i = on_track.query(P)[1]; lat = ((P - T[i]) * nor[i]).sum(1); s_ = ts[i]; o = np.argsort(s_, kind='stable'); s_, lat = s_[o], lat[o]
+    g = np.arange(np.ceil(s_[0] / 4) * 4, s_[-1], 4); return [[round(float(a), 1), round(float(b), 2)] for a, b in zip(g, np.interp(g, s_, lat))]
+terminus = dict(roads={k: table(*v) for k, v in TR.STATION.items()}, carriage=[table(*v) for v in TR.CARRIAGE])
 others = [[[round(float(p[0]), 1), round(float(z_), 2), round(float(p[1]), 1)] for p, z_ in zip(o, oz)] for o, oz in OT]
-json.dump(dict(weirs=weirs, road_bridges=rb, sidings=sid, others=others, stations=stations, bridges=bridges, greens=GREENS, spans=spans, roads=[dict(n=r_['n'], w=r_['w'], p=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(r_['P'], r_['z'])]) for r_ in roads], TUN=TUN, CANAL_X=CANAL_X, S_JUNC=S_JUNC, L=L, MPP=MPP, W=W, H=H), open('stage2.json', 'w'))
+json.dump(dict(weirs=weirs, road_bridges=rb, sidings=sid, depot=depot, terminus=terminus, others=others, stations=stations, bridges=bridges, greens=GREENS, spans=spans, roads=[dict(n=r_['n'], w=r_['w'], p=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(r_['P'], r_['z'])]) for r_ in roads], TUN=TUN, CANAL_X=CANAL_X, S_JUNC=S_JUNC, L=L, MPP=MPP, W=W, H=H), open('stage2.json', 'w'))
 print('done')

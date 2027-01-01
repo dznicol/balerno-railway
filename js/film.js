@@ -4,6 +4,7 @@ import * as THREE from 'three';
 // compass azimuth 255 (west-south-west), 38 degrees up: a clear afternoon in July
 const AZ = 255 * Math.PI / 180, EL = 37.9 * Math.PI / 180;
 export const SUN = new THREE.Vector3(Math.sin(AZ) * Math.cos(EL), Math.sin(EL), -Math.cos(AZ) * Math.cos(EL)).normalize();   // +x east, +z south
+export const SUN0 = SUN.clone();
 export const ATMO = { uHaze: { value: new THREE.Color(0.74, 0.86, 1.02) }, uGlow: { value: new THREE.Color(0.95, 0.86, 0.72) }, uSunD: { value: SUN }, uInside: { value: 0 } };
 
 export function patchShaders(tun) {
@@ -61,6 +62,7 @@ export function makeSky(hdr) {
   const s = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); s.frustumCulled = false; s.renderOrder = -10; return s;
 }
 
+export const skyTurn = () => (0.599609 - 0.5) * 2 * Math.PI - Math.atan2(SUN.z, SUN.x);
 export class Sunlight {
   constructor(scene, size = 4096) {
     this.l = [55, 330, 2400].map((r, i) => {
@@ -69,6 +71,7 @@ export class Sunlight {
     });
     this.right = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(); this.up = SUN.clone().cross(this.right); this.key = ['', '', ''];
   }
+  turn() { this.right = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(); this.up = SUN.clone().cross(this.right); this.key = ['', '', '']; }   // after the sun has moved
   // near map follows the train, middle map the view centre, wide map the ground ahead of the camera
   update(sub, near, mid, far, nearR = 55, midR = 330) {
     [near, mid, far].forEach((p, i) => {
