@@ -170,7 +170,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
     { m: [4150, 4220], d: 16, fn: go_([4120, 4158, 46], [4172, 4096, 21], [4232, 4026, 2], [4240, 4030, 0]), tags: [[4226, 4019, 22, 'Juniper Green Bowling Club', 'opened 1888 · now the City Bypass'], [4188, 4028, 5, 'The Manse', ''], [4254, 4081, 5, 'The branch', '60 ft below the road']],
       cap: ['Juniper Green', 'The bowling green', 'Level with Lanark Road, beside the manse, until a compulsory purchase order in 1977. The City Bypass now cuts through this spot.'] },
     { m: [4262, 4076], d: 11, fn: go_([4262, 4112, 34], [4288, 4096, 22], [4326, 4014, 6]), tags: [[4322, 3998, 10, 'Curriemuirend Inn', 'known today as Tanners']] },
-    { m: [4790, 4092], d: 13, fn: go_([4782, 4074, 40], [4812, 4078, 27], [4880, 4140, 3]), tags: [[4880, 4146, 16, 'West Mills', 'home of Scott’s Porage Oats from 1909']],
+    { m: [4790, 4092], d: 13, fn: go_([4782, 4074, 40], [4812, 4078, 27], [4880, 4140, 3]), tags: [[4880, 4146, 16, 'West Mills', 'later the Scott’s Porage Oats mill']],
       cap: ['Colinton', 'West Mills', 'Corn and paper mills in 1905, with a siding of their own across the river. Scott’s took them over in 1909 and stayed until the 1970s.'] },
     { m: [4870, 4093], d: 14, name: 'Colinton', fn: go_([4884, 4112, 40], [4920, 4076, 19], [4984, 3992, 3]), tags: [[4985, 4041, 13, 'Spylaw House', ''], [5022, 3934, 9, 'Colinton Station', ''], [4930, 3990, 4, 'Gillespie Road', '']],
       cap: [mi(ST['Colinton'].s), 'Colinton', 'The station lay below the village beside Spylaw Park. The engines were a special small-wheeled class, the ‘Balerno tanks’ or ‘Threepenny Bits’.'] },
