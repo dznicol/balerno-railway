@@ -9,12 +9,13 @@ tR,tC,tT=cKDTree(Z['R']),cKDTree(Z['C']),cKDTree(Z['T']); rw=Z['rwidth']; ts=Z['
 import sys; sys.path.insert(0,'nls'); import trace as TR
 LAND=[Polygon(w(p)) for p in TR.RAILLAND]; tO=cKDTree(np.vstack([np.array(p)[:,[0,2]] for p in J['others']]+[Z['MW']])); city0=lambda c:c[0]>w([(5560,0)])[0][0]
 REJ=w([(3155,4697),(3112,4774),(3180,4823),(3203,4820),(3157,4847),(3225,4815),(3250,4887),(5058,3356),(5015,3404),(5053,3417),(5167,3413),(5150,3428),(5042,3512),(2721,4819),(2764,4819),(2788,4819),(3806,4179),(3629,4192),(3868,4474),(3734,4487),(3635,4488),(5432,2690),(5420,2736),(5527,2613),(5553,2627)])
-MILL=[(3180,4775,150),(1615,5500,40),(2190,5215,70),(3450,4610,50),(3500,4585,30),(3680,4500,75),(3915,4300,70),(4205,4180,45),(4390,4095,80),(4820,4140,95),(5200,3890,60),(5110,3400,80),(5040,3440,50),(5235,3090,50),(5400,2570,130),(6120,2010,60),(6180,1130,150),(6920,1120,60),(7000,1100,80),(6950,1210,60)]
+MILL=[(3830,5,0),(3640,4500,45),(2036,5355,20),(1605,5500,30),(3935,4283,16),(3428,4620,30),(5207,3893,30),(3180,4775,150),(1615,5500,40),(2190,5215,70),(3450,4610,50),(3500,4585,30),(3680,4500,75),(3915,4300,70),(4205,4180,45),(4390,4095,80),(4820,4140,95),(5200,3890,60),(5110,3400,80),(5040,3440,50),(5235,3090,50),(5400,2570,130),(6120,2010,60),(6180,1130,150),(6920,1120,60),(7000,1100,80),(6950,1210,60)]
 MW_=w([m[:2] for m in MILL]); MWr=np.array([m[2]*1.343 for m in MILL])
 SKIP=[w(p) for p in [[(7385,680),(7420,560),(7440,520),(7440,440),(7470,440),(7500,560),(7478,640),(7440,700),(7340,790),(7290,790)]]]   # station shed and hotel are modelled by hand
 SKIP=[Polygon(p).buffer(4) for p in SKIP]
 GOODS=w([(1364,5690),(1410,5495),(1422,5500)])
 castle=w([(7768,470)])[0] if False else None
+FIX=json.load(open('nls/bfix.json')); REJ2=w(FIX['reject']+[(5025,3100),(4840,3535),(4850,3521),(5052,3222),(5035,3215),(5090,3130)]); ADD=[Point(p) for p in w(FIX['add'])]; HAND=[Point(p) for p in w([(3854.4,4282),(3994,4176.7),(2762.9,5021.7),(5183.2,3861.2),(6515,1564)])]   # churches are modelled by hand
 B=json.load(open('nls/bpoly.json')); rng=np.random.default_rng(11)
 V=[];A=[];C=[];I=[]; RV=[];RA=[];RI=[]; CH=[]; nv=nr=0; stats={}
 def wall(p,q,y0,hw,base,kind,seed,col):
@@ -40,7 +41,7 @@ def clean(P):
     return np.array(P)
 n=0; FIN=[]
 from shapely.geometry import LineString; from shapely.ops import unary_union
-CUT=unary_union([LineString(Z['T'][4075:][::6]).buffer(17),*[LineString(np.array(p)[::3][:,[0,2]]).buffer(9) for p in J['others']],*LAND]); wi=lambda P:np.stack([((P[:,0]/MPP+W/2)-192)*4,((P[:,1]/MPP+H/2)-128)*4],1)
+ROAD=unary_union([LineString(np.array(r['p'])[:,[0,2]]).buffer(r['w']/2+0.4) for r in J['roads']]); CUT=unary_union([LineString(Z['T'][4075:][::6]).buffer(17),*[LineString(np.array(p)[::3][:,[0,2]]).buffer(9) for p in J['others']],*LAND]); wi=lambda P:np.stack([((P[:,0]/MPP+W/2)-192)*4,((P[:,1]/MPP+H/2)-128)*4],1)
 def pieces(B):                                                             # take the railway out of anything the hatching joined on to it
     for o,hs in B:
         P=w(o); pg=Polygon(P)
@@ -54,20 +55,30 @@ def pieces(B):                                                             # tak
             g=g.simplify(0.8); mr=g.minimum_rotated_rectangle.exterior.coords; l=sorted([math.dist(mr[0],mr[1]),math.dist(mr[1],mr[2])])
             if l[1]/max(l[0],.1)>6 and l[0]<16: continue
             yield wi(np.array(g.exterior.coords)[:-1]).tolist(),[wi(np.array(i.coords)[:-1]).tolist() for i in g.interiors]
-for o,hs in pieces(B):
+def offroad(B):                                                            # nothing stands in the road
+    for o,hs in B:
+        pg=Polygon(w(o)); pg=pg if pg.is_valid else pg.buffer(0); q=pg.intersection(ROAD).area if pg.intersects(ROAD) else 0
+        if q<1: yield o,hs; continue
+        full=Polygon(w(o),[w(h) for h in hs if len(h)>2]); full=full if full.is_valid else full.buffer(0); d=full.difference(ROAD).buffer(-1.2,join_style=2).buffer(1.2,join_style=2)
+        for g in (d.geoms if d.geom_type=='MultiPolygon' else [d]):
+            if g.is_empty or g.area<36 or g.area<0.12*full.area: continue
+            g=g.simplify(0.5); yield wi(np.array(g.exterior.coords)[:-1]).tolist(),[wi(np.array(i.coords)[:-1]).tolist() for i in g.interiors]
+for o,hs in offroad(pieces(B)):
     P=w(o); c=P.mean(0); pg=Polygon(P)
     if not pg.is_valid: pg=pg.buffer(0)
+    keepit=(not pg.is_empty) and any(pg.distance(a_)<6 for a_ in ADD)
+    if any(pg.distance(h_)<2 for h_ in HAND): continue
     if pg.is_empty or pg.geom_type!='Polygon': continue
     ar=pg.area; per=pg.length
-    if ar<20 or np.hypot(*(REJ-c).T).min()<14: continue
+    if ar<20 or (not keepit and (np.hypot(*(REJ-c).T).min()<14 or np.hypot(*(REJ2-c).T).min()<7)): continue
     if any(s.contains(Point(c)) for s in SKIP): continue
     s_=np.array(pg.exterior.interpolate(np.linspace(0,1,24,endpoint=False),normalized=True).__class__ is None) if False else np.array([pg.exterior.interpolate(t,normalized=True).coords[0] for t in np.linspace(0,1,24,endpoint=False)])
     dr,ir=tR.query(s_); dc=tC.query(s_)[0]; dt,it=tT.query(s_)
-    if (dr<rw[ir]/2+0.3).mean()>0.2 or (dc<7.5).mean()>0.25: continue
+    if not keepit and ((dr<rw[ir]/2+0.3).mean()>0.2 or (dc<7.5).mean()>0.25): continue
     if (dt<(3.2 if ts[it[0]]<8200 else 7)).any(): continue
     fill=ar/pg.minimum_rotated_rectangle.area; thin=ar/(per/2)               # mean width-ish
     near=dt.mean()<34 and ts[it].mean()<8200
-    if near and ts[it].mean()<8150:                                            # shapes beside the branch: slope marks run along the line
+    if not keepit and near and ts[it].mean()<8150:                                            # shapes beside the branch: slope marks run along the line
         mr=np.array(pg.minimum_rotated_rectangle.exterior.coords)[:3]; e=[mr[1]-mr[0],mr[2]-mr[1]]; l=[np.hypot(*v) for v in e]; k_=int(l[1]>l[0]); ax=e[k_]/l[k_]; asp=max(l)/max(min(l),.1)
         kk=it[dt.argmin()]; tv=Z['T'][min(kk+4,len(ts)-1)]-Z['T'][max(kk-4,0)]; al=abs(ax@tv)/np.hypot(*tv)
         if (asp>3.2 and al>0.86 and dt.min()<20) or (asp>5 and al>0.9 and dt.min()<48) or dt.min()<5.2: continue
@@ -77,7 +88,7 @@ for o,hs in pieces(B):
         if inl>0.3 and not (300<ar<3500 and fill>0.62 and asp<4.5 and dt.min()>15): continue
         if (do<9).mean()>0.12 or (dt<13).mean()>0.22 or (dt.min()<11 and asp>5): continue
     if any(np.hypot(c[0]-q[0],c[1]-q[1])<18 for q in GOODS): continue
-    if thin<2.0 or (near and thin<3.6 and fill<0.62): continue               # hachures, road edges
+    if not keepit and (thin<2.0 or (near and thin<3.6 and fill<0.62)): continue               # hachures, road edges
     city=c[0]>w([(6240,0)])[0][0] and c[1]<w([(0,2050)])[0][1]
     mill=(np.hypot(*(MW_-c).T)<MWr).any() and ar>60
     seed=int(rng.integers(256)); g=hz(np.vstack([P,[c]])); base=float(g.min()); top=float(g.max())

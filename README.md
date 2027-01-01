@@ -16,6 +16,9 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
 - **From written history and photographs.** The engine is a McIntosh 104 class 'Balerno tank' (1899, 4 ft 6 in wheels), its
   details taken from photographs of the preserved sister type No. 419; six four-wheeled carriages; the timber stations;
   Currie's passing loop and footbridge; Princes Street's seven platforms.
+- **From village history.** The bowling greens and manse, St Margaret's, Kinleith's 280 ft chimney and the sixteen houses of
+  old Woodhall Terrace (their plots are from modern mapping; the date of each house, and the design of the fronts and roofs,
+  are guesswork).
 - **Invented.** Building heights, materials and colours, roof shapes, tree species, crops, people, the timetable and the
   camera work. Farther than about 450 m from the line buildings are plain blocks, and east of the map sheet the Old and New
   Towns are filled in by rule. The automatic reading of the maps makes some mistakes.
@@ -35,7 +38,8 @@ Needs Node 18+, ffmpeg and a strong GPU (it was made on an M4 Pro).
 
 ```sh
 npm install && npx playwright install chromium
-tools/film.sh                                            # the whole film in 4K, about 1 h 45 min on an M4 Pro
+tools/film.sh preview                                    # a quick 1080p look at the whole film
+tools/film.sh                                            # the 4K master
 node tools/render.js --from 500 --to 520 --scale 1       # a 1080p excerpt
 ```
 
@@ -49,6 +53,7 @@ Python 3 with numpy, scipy, scikit-image, scikit-learn, opencv-python-headless, 
 ./fetch_terrain.sh && python3 stitch.py
 cd nls && ./fetch_tiles.sh && python3 mos.py && mkdir -p z18 && python3 tiles18.py | xargs -P 16 -L1 curl -s -f
 python3 river_map.py && python3 canal_map.py && python3 snap.py && python3 bldmap.py && cd ..
+(cd nls && python3 road_map.py)                           # Lanark Road and the village roads
 python3 prep.py                                          # alignment, levels, terrain
 cd nls && python3 train_b.py && python3 buildings_map.py && python3 fields.py && cd ..
 python3 mesh_b.py && python3 export.py                   # writes data/
@@ -63,5 +68,9 @@ The hand-read line, levels, weirs, yards and roads are in `pipeline/nls/trace.py
 - Terrain: [Mapzen / AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
 - Stone, slate, ground and sky photographs: [Poly Haven](https://polyhaven.com/) (CC0). Trees grown with
   [EZ-Tree](https://github.com/dgreenheck/ez-tree) (MIT). Built with [three.js](https://threejs.org/).
+- Outlines of Woodhall Terrace and the line of the City Bypass (`pipeline/nls/modern.json`): ©
+  [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL.
+- Village history: [Juniper Green 300](https://www.junipergreencc.org.uk/jg300-1/) and the
+  [Currie and District Local History Society](https://www.curriehistory.org/history-guide-map/).
 - History: Wikipedia's articles on the [Balerno line](https://en.wikipedia.org/wiki/Balerno_line), its stations, and the
   [Caledonian 0-4-4 tanks](https://en.wikipedia.org/wiki/Caledonian_Railway_0-4-4T).

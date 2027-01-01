@@ -53,7 +53,11 @@ pz=lambda P:(lambda im:(ImageDraw.Draw(im).polygon([tuple(p) for p in topx(w(P))
 harrison=pz([(6560,1620),(6720,1420),(6700,1500),(6665,1600),(6660,1700),(6590,1660)]); dalrycem=pz([(6590,1310),(6680,1205),(6745,1285),(6700,1345),(6600,1345)]); ncem=pz([(6330,1560),(6400,1490),(6560,1440),(6560,1470),(6470,1580),(6420,1640)]); parks=gardens|meadows|links|harrison|dalrycem|ncem
 cs=W_(55.94855,-3.2004); cd=np.hypot(WX-cs[0],WZ-cs[1]); castle=cd<235
 # ---- roads: the paired lines of the map closed up into bands
-rd=cv2.morphologyEx((lines&~bld).astype(np.uint8),cv2.MORPH_OPEN,E(3))>0; rl,k=nd.label(rd); rs=np.bincount(rl.ravel()); road=rd&(rs[rl]>220)&(dT>9)&(dR>ww+4)&(dC>12)&(dM>12)&~city; road&=~vill|(dto(np.concatenate([w([(1000,5552),(1180,5545),(1363,5553),(1430,5525),(1467,5507),(1560,5510),(1650,5480),(1900,5337),(2200,5185),(2480,5040),(2660,4918),(2850,4850),(3090,4715),(3330,4570),(3560,4478),(3780,4315),(3950,4235),(4200,4075),(4300,3995),(4450,3930)])]),0)<6); wide=cv2.dilate(cv2.morphologyEx(road.astype(np.uint8),cv2.MORPH_OPEN,E(7)),E(7))>0; road&=~wide|vill&False; road|=wide&(nd.distance_transform_edt(road|wide)>1e9); hedge=((lines&~cv2.dilate(road.astype(np.uint8),E(3)).astype(bool))|hv)&~city&~vill
+way=np.zeros((AH,AW),bool)
+for r_ in J['roads']: way|=linemask(np.array(r_['p'])[:,[0,2]],r_['w'])
+dW=np.full((AH,AW),1e3)
+for r_ in J['roads']: dW=np.minimum(dW,dto(np.array(r_['p'])[:,[0,2]],0))
+main=dW<14; rd=cv2.morphologyEx((lines&~bld).astype(np.uint8),cv2.MORPH_OPEN,E(3))>0; rl,k=nd.label(rd); rs=np.bincount(rl.ravel()); road=rd&(rs[rl]>220)&(dT>9)&(dR>ww+4)&(dC>12)&(dM>12)&~city&~main&~vill; wide=cv2.dilate(cv2.morphologyEx(road.astype(np.uint8),cv2.MORPH_OPEN,E(7)),E(7))>0; road&=~wide; hedge=((lines&~cv2.dilate(road.astype(np.uint8),E(3)).astype(bool)&~main)|hv)&~city&~vill
 rail=dT<np.where(True,3.6,0); land=np.zeros((AH,AW),bool)
 for p in TR.RAILLAND: land|=pz(p)
 s_near=ts[cKDTree(T).query(np.stack([WX[dT<60],WZ[dT<60]],1),workers=-1)[1]]; hw=np.zeros((AH,AW),np.float32); h=np.where(s_near>S_J-80,6.4,3.3)
@@ -61,13 +65,10 @@ for st in J['stations']: h=np.where(np.abs(s_near-st['s'])<st['len']/2+12,np.max
 inTun=(s_near>TUN[0])&(s_near<TUN[1]); h=np.where(inTun,0,h); hw[dT<60]=h; cinder=(dT<hw)|land|(dM<7)|(dY<14.5)
 for p in J['others']: cinder|=dto(np.array(p)[:,[0,2]],0)<5.5
 bank=(dT<hw+16)&(slope>13)&~cinder&~city
-from skimage.graph import route_through_array
-rr=cv2.erode((lines|bld).astype(np.uint8),np.ones((1,1)))>0
-WAYS=[[(1000,5552),(1180,5545),(1363,5553),(1430,5525),(1467,5507),(1560,5510),(1650,5480),(1900,5337),(2200,5185),(2480,5040),(2660,4918),(2850,4850),(3090,4715),(3330,4570),(3560,4478),(3780,4315),(3950,4235),(4200,4075),(4300,3995),(4450,3930),(4570,3870)],[(1363,5553),(1330,5640),(1300,5760)],[(2745,4890),(2745,4965),(2740,5055)],[(4640,3990),(4760,4015),(4900,3960),(4964,3979),(5080,4000),(5200,3985)],[(4560,3990),(4660,3998)]]
-way=np.zeros((AH,AW),bool)
-for W_y in WAYS:
-    q=topx(w(W_y)); d_=np.concatenate([np.linspace(a,b,max(2,int(np.hypot(*(b-a))/3))) for a,b in zip(q[:-1],q[1:])]); im=np.zeros((AH*2,AW*2),np.uint8); cv2.polylines(im,[np.round(d_*2).astype(np.int32)],False,1,int(round(8.5/M*2))); way|=cv2.resize(im,(AW,AH),interpolation=cv2.INTER_AREA)>0
-road|=way&(dT>7)&~bld; hedge&=~way; mwood&=~way
+lawn=np.zeros((AH,AW),bool)
+for g_ in J['greens']: lawn|=np.hypot(WX-g_['x'],WZ-g_['z'])<30
+TERR=json.load(open('nls/modern.json'))['terrace']; tq=w([np.mean(q,0) for q in TERR]); dTe=cKDTree(tq).query(np.stack([WX.ravel(),WZ.ravel()],1),distance_upper_bound=40,workers=-1)[0].reshape(AH,AW)
+road=way&(dT>3.4); hedge&=~way&~lawn; mwood&=~way&~lawn
 # ---- colour the ground
 def put(m,c,k=1.,n_=0.08): c=np.array(c,np.float32); alb[m]=alb[m]*(1-k)+c*k*(1+n_*nz2[m]+n_*.6*nz3[m])[:,None]
 moor=(A2>232+14*nz)&~mwood; put(moor,(104,92,66),.8); put(moor&(nz2>.5),(84,70,72),.55)
@@ -77,7 +78,7 @@ put(dR<ww+1.2,(66,60,46)); put((dR>=ww+1.2)&(dR<ww+3.5),(92,90,56),.6); put(dC<6
 Image.fromarray(np.clip(alb,0,255).astype(np.uint8)).save(f'{OUT}/albedo.jpg',quality=88)
 sp=np.zeros((AH,AW,3),np.float32); sp[...,0]=cinder|road|((dC>=7)&(dC<9.4)); sp[...,1]=streets*1.; sp[...,2]=wood*1.; sp=cv2.GaussianBlur(sp,(0,0),.7); Image.fromarray((sp*255).astype(np.uint8)).save(f'{OUT}/splat.png',optimize=True)
 # ---- trees: [x,z,height,species]; species 0-1 oak 2-4 ash/sycamore/beech 5 spruce 6 pine 7 shrub
-bl=cv2.dilate(bld.astype(np.uint8),E(3))>0; okT=~bl&(dT>5.5)&(dR>ww+1)&(dC>8.5)&(dM>9)&~land&(dY>16)&~((dT<hw+4))
+bl=cv2.dilate(bld.astype(np.uint8),E(3))>0; okT=~bl&(dT>5.5)&(dR>ww+1)&(dC>8.5)&(dM>9)&~land&(dY>16)&~((dT<hw+4))&~way&(dW>6.6)&~lawn&(dTe>17)
 tr=[]; add=lambda x,z,h,k:tr.append((x,z,h,k))
 def at(x,z): return min(AH-1,max(0,int(z/M+AH/2))),min(AW-1,max(0,int(x/M+AW/2)))
 def bro(): return int(rng.choice([0,1,2,3,4],p=[.2,.2,.22,.2,.18]))
@@ -114,10 +115,10 @@ for k_ in range(9000):
 json.dump(fb,open(f'{OUT}/far.json','w'),separators=(',',':')); print('far blocks',len(fb))
 yz=Z['yz']; r2=lambda v:round(float(v),2)
 # mill stacks only at the paper mills and works that needed steam
-ch=[(3222,4800,38,1.9),(3128,4822,30,1.6),(3660,4500,32,1.7),(4365,4092,28,1.5),(4860,4128,33,1.7),(5128,3392,34,1.7),(5425,2570,36,1.8),(6170,1120,46,2.2),(6095,2020,34,1.8),(6975,1090,48,2.3),(7090,1100,42,2.1),(7180,1010,38,2.0),(6350,1590,36,1.9),(5225,3885,26,1.4)]
+ch=[(3222,4800,85,3.3),(3128,4822,30,1.6),(3660,4500,32,1.7),(4365,4092,28,1.5),(4860,4128,33,1.7),(5128,3392,34,1.7),(5425,2570,36,1.8),(6170,1120,46,2.2),(6095,2020,34,1.8),(6975,1090,48,2.3),(7090,1100,42,2.1),(7180,1010,38,2.0),(6350,1590,36,1.9),(5225,3885,26,1.4)]
 sc=dict(mpp=MPP,mpp_h=M,w=W,h=H,track=[[r2(p[0]),round(float(y),3),r2(p[1])] for p,y in zip(T[::2],Z['prof'][::2])],track_step=4.0,length=J['L'],river=[[round(float(p[0]),1),r2(l),round(float(p[1]),1),round(float(a),1)] for p,l,a in zip(R[::2],Z['wl'][::2],Z['rwidth'][::2])],
  canal=[[round(float(p[0]),1),round(float(p[1]),1)] for p in C[::2]],canal_level=r2(Z['CL']),mainwest=[[round(float(p[0]),1),r2(y),round(float(p[1]),1)] for p,y in zip(MW[::2],Z['mwz'][::2])],yard=[[r2(p[0]),r2(y),r2(p[1])] for p,y in zip(Y[::2],yz[::2])],
- stations=J['stations'],bridges=J['bridges'],road_bridges=J['road_bridges'],weirs=J['weirs'],sidings=J['sidings'],others=J['others'],tunnel=TUN,junction=S_J,canal_cross=J['CANAL_X'],castle=[r2(v) for v in cs],mills=[],
+ stations=J['stations'],bridges=J['bridges'],road_bridges=J['road_bridges'],weirs=J['weirs'],sidings=J['sidings'],others=J['others'],tunnel=TUN,junction=S_J,canal_cross=J['CANAL_X'],castle=[r2(v) for v in cs],lanes=J['roads'],spans=J['spans'],greens=J['greens'],terrace=[w(q).round(2).tolist() for q in TERR],mills=[],
  chimneys=[[*[round(float(v),1) for v in w([(x,y)])[0]],h_,r_] for x,y,h_,r_ in ch],roads=dict(princes=w([(7462,448),(7590,397),(7900,262)]).tolist(),lothian=w([(7462,448),(7490,593),(7505,800),(7525,1010)]).tolist()),
  landmarks=dict(stmary=w([(7040,590)])[0].tolist(),stcuthbert=w([(7605,480)])[0].tolist(),stjohn=w([(7498,441)])[0].tolist(),currie_kirk=w([(2762,5018)])[0].tolist(),colinton_kirk=w([(5120,3868)])[0].tolist(),craiglockhart_hydro=W_(55.9190,-3.2385).tolist()))
 json.dump(sc,open(f'{OUT}/scene.json','w'),separators=(',',':'))

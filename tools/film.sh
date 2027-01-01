@@ -1,11 +1,13 @@
 #!/bin/bash
-# Render the whole film in five parts split at camera cuts, join them without re-encoding and add the soundtrack.
-cd "$(dirname "$0")/.."; mkdir -p film; F=(0 4446 9736 14734 19027 23796); set -o pipefail
-for i in 0 1 2 3 4; do
-  a=$(node -p "${F[$i]}/30"); b=$(node -p "${F[$((i+1))]}/30"); [ -f film/part$i.ok ] && continue
-  echo "PART $i"; node tools/render.js --from $a --to $b --scale 2 --sub 8 --no-audio --out film/part$i.mp4 || { echo "FAILED part $i"; exit 1; }
-  touch film/part$i.ok
-done
-node tools/render.js --audio-only --out film/sound.mp4 || { echo "FAILED sound"; exit 1; }
-for i in 0 1 2 3 4; do echo "file 'part$i.video.mp4'"; done > film/list.txt
-ffmpeg -y -loglevel error -f concat -safe 0 -i film/list.txt -i film/sound.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k -shortest -movflags +faststart film/balerno-branch-1905-4k.mp4 && echo "FILM DONE" || echo "FAILED join"
+# Render the film in parts split at camera cuts, join them without re-encoding and add the soundtrack.
+#   tools/film.sh            4K master        -> film/v2/balerno-branch-1905-4k.mp4
+#   tools/film.sh preview    quick 1080p look -> film/v2-preview/balerno-branch-1905-preview.mp4 (two parts at a time)
+# Finished parts are kept, so an interrupted render picks up where it stopped. Delete the folder to start afresh.
+cd "$(dirname "$0")/.."; set -o pipefail; F=(0 86 174 250 343)
+if [ "$1" = preview ]; then D=film/v2-preview N=balerno-branch-1905-preview Q="--scale 1 --sub 4 --crf 21 --preset veryfast" P=2; else D=film/v2 N=balerno-branch-1905-4k Q="--scale 2 --sub 8" P=1; fi
+mkdir -p $D; export D Q
+part() { [ -f $D/part$1.ok ] && exit 0; echo "PART $1"; node tools/render.js --from $2 --to $3 $Q --no-audio --out $D/part$1.mp4 && touch $D/part$1.ok || { echo "FAILED part $1"; exit 255; }; }; export -f part
+for i in 0 1 2 3; do echo $i ${F[$i]} ${F[$((i+1))]}; done | xargs -P $P -L 1 bash -c 'part "$@"' _ || { echo "FAILED"; exit 1; }
+node tools/render.js --audio-only --out $D/sound.mp4 || { echo "FAILED sound"; exit 1; }
+for i in 0 1 2 3; do echo "file 'part$i.video.mp4'"; done > $D/list.txt
+ffmpeg -y -loglevel error -f concat -safe 0 -i $D/list.txt -i $D/sound.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k -shortest -movflags +faststart $D/$N.mp4 && echo "FILM DONE" || echo "FAILED join"

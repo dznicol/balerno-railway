@@ -6,6 +6,7 @@ import { initHeights, getH, Terrain, makeWater, Trees, makeBuildings, readBin, S
 import { Path, buildRailway } from './rail.js';
 import { buildTank, buildCoach, buildWagon, buildExpress, buildTender, parkWagons, Train, Smoke } from './trains.js';
 import { Sound } from './audio.js';
+import { makeTags } from './landmarks.js';
 
 {
 const $ = (id) => document.getElementById(id);
@@ -62,7 +63,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
   const terrain = new Terrain(scene, albedo, splat, SURF, renderer);
   const water = makeWater(scene, D, env);
   const path = new Path(D.track, D.track_step);
-  const rail = buildRailway(scene, D, path, renderer);
+  const rail = buildRailway(scene, D, path, renderer, bld);
   makeBuildings(scene, bld, far);
   const smoke = new Smoke(scene, 7000);
   const sound = new Sound();
@@ -115,8 +116,8 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
     s += v * DT; t += DT; tab.push([t, s, v]);
   }
   const tArrive = t;
-  const END = tArrive + 34;
-  while (t < END) { tab.push([t, s, 0]); t += DT; }
+  const SIMEND = tArrive + 60;
+  while (t < SIMEND) { tab.push([t, s, 0]); t += DT; }
   const stateAt = (tt) => { const k = Math.max(0, Math.min(tab.length - 2, Math.floor(tt / DT))), f = (tt - tab[k][0]) / DT; return [tab[k][1] + (tab[k + 1][1] - tab[k][1]) * f, tab[k][2] + (tab[k + 1][2] - tab[k][2]) * f]; };
   const timeAt = (ss) => { for (const r of tab) if (r[1] >= ss) return r[0]; return tArrive; };
   const tMeet = timeAt(ST['Merchiston'].s + 250), sMeet = ST['Merchiston'].s + 250, vEx = 24;
@@ -136,62 +137,65 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
   const portalCam = (() => { const o = P(TUN[1] + 42, -7); return new THREE.Vector3(o.x, getH(o.x, o.z) + 2.6, o.z); })();
   const hotel = rail.hotel, castle = rail.castle;
   const L3 = THREE.MathUtils.lerp, CU = ST['Currie'].s, JG = ST['Juniper Green'].s, CO = ST['Colinton'].s, RB = D.road_bridges[1].s, ME = ST['Merchiston'].s, HB = D.road_bridges[4].s, look = (d, dy = 2) => V(P(head() + d), dy);
+  const mi = (ss) => { const q = Math.round((ss - sStart) / 1609.34 * 4) / 4, w = Math.floor(q), f = ['', '¼', '½', '¾'][Math.round((q - w) * 4)]; return `Mile ${w || ''}${f}` || 'Mile 0'; };
+  // The film is cut around places rather than the journey. Each shot starts with the engine at a chosen point (s, or a map
+  // position `m`) and runs for d seconds; the time between shots is left out. Map positions are in the units of pipeline/nls.
+  const mw = (x, y) => [(x / 4 + 192 - D.w / 2) * D.mpp, (y / 4 + 128 - D.h / 2) * D.mpp], X = (x, y, h) => { const [a, b] = mw(x, y); return new THREE.Vector3(a, getH(a, b) + h, b); };
+  const sAt = (x, y) => { const [a, b] = mw(x, y); let bd = 1e18, bs = 0; for (let q = 0; q < L; q += 4) { const p = P(q), d = (p.x - a) ** 2 + (p.z - b) ** 2; if (d < bd) { bd = d; bs = q; } } return bs; };
+  const go_ = (a, b, c, e) => { const A = X(...a), B = X(...b), C = X(...c), E_ = X(...(e || c)); return (u) => { const k = u * u * (3 - 2 * u) * 0.6 + u * 0.4; return [A.clone().lerp(B, k), C.clone().lerp(E_, k)]; }; };   // a slow move between two camera positions
+  const LR = [1440, 5516, 2, 'Lanark Road', ''];
   const shots = [
-    { from: 0, name: 'Balerno', fn: (u) => { const f = P(head() - 14, 0); const ang = L3(-2.5, -1.2, u), d = L3(190, 34, u ** 0.8), h = L3(105, 8, u ** 0.85); return [rotAround(f, ang, d).setY(f.y + h), V(f, 2.5)]; } },
-    { s: sStart + 60, fn: (u) => { const f = P(head() - 20); return [rotAround(f, -2.6 + u * 0.5, 75).setY(f.y + 24 + u * 26), V(P(head() + 50), 2)]; } },
-    { s: sStart + 690, cut: true, fn: () => [at(sStart + 905, 9.5, 2.4, 1.5), look(-12, 2.2)] },
-    { s: sStart + 960, fn: (u) => { const f = P(head() + 40); return [V(P(head() + 150 - u * 120, -190 + u * 40), 150 - u * 30), V(f, 0)]; } },
-    { s: CU - 165, name: 'Currie', cut: true, fn: () => [at(CU + 58, 5.6, 4.6), look(-6, 2)] },
-    { s: CU + 95, cut: true, fn: (u) => { const f = P(head() + 60, -30); return [V(P(head() - 90 + u * 30, 95 - u * 20), 78 - u * 14), V(f, 2)]; } },
-    { s: CU + 800, cut: true, fn: (u) => { const p = V(P(head() + 32 - u * 8, 10.5), 4.2 + u * 2.5), g = getH(p.x, p.z) + 2.4; if (p.y < g) p.y = g; return [p, look(-15, 2.2)]; } },
-    { s: JG - 330, name: 'Juniper Green', fn: (u) => { const f = P(head() - 15); return [rotAround(f, 0.7 + u * 1.3, 80).setY(f.y + 34), V(f, 2)]; } },
-    { s: JG + 130, cut: true, fn: (u) => { const f = P(head() + 30 + u * 40); return [V(P(head() - 190 + u * 70, -150 + u * 30), 165 - u * 45), V(f, 0)]; } },
-    { s: JG + 770, cut: true, fn: () => [at(JG + 905, -12, 3.6, 1.8), look(-10, 2.2)] },
-    { s: JG + 935, cut: true, fn: (u) => { const f = P(head() + 25); return [V(P(head() + 130 - u * 70, -85 + u * 20), 58 - u * 14), V(f, 0)]; } },
-    { s: CO - 200, name: 'Colinton', cut: true, fn: () => [at(CO + 66, 7.5, 5.2, 2), look(-6, 2)] },
-    { s: TUN[0] - 70, name: 'Colinton tunnel', fn: (u) => { const b = P(head() - 15.5); return [V(b, 4.85), V(P(head() + 30), 3.0)]; }, tunnel: true, blend: 1.4 },
-    { s: TUN[1] - 20, fn: () => [portalCam.clone(), V(P(Math.max(TUN[1] - 6, head() - 8)), 2.2)], cut: true },
-    { s: TUN[1] + 150, name: 'Colinton Dell', cut: true, fn: (u) => { const f = P(head() - 10); return [V(P(head() + 110, -36 + u * 30), 40), V(f, 1)]; } },
-    { s: TUN[1] + 720, fn: (u) => { const f = P(head() + 20); return [V(P(head() - 80 + u * 40, 70), 62 - u * 16), V(f, 1)]; } },
-    { s: RB - 260, cut: true, fn: () => [at(RB - 62, -13, 8, 2), look(-8, 2)] },
-    { s: RB - 40, cut: true, fn: () => [at(D.canal_cross + 48, 4.2, 4.6, 0.5), look(-8, 2.2)] },
-    { s: D.canal_cross + 100, cut: true, fn: (u) => { const f = P(head() + 30); return [V(P(head() - 70 + u * 60, -75), 52 - u * 8), V(f, 0)]; } },
-    { s: via.s0 - 215, name: 'Slateford', fn: (u) => [slatefordCam.clone(), new THREE.Vector3().lerpVectors(V(viaMid, 0), V(P(head() - 20), 0), 0.12 + 0.4 * u)], cut: true },
-    { s: via.s1 + 60, cut: true, fn: (u) => { const f = P(head() + 40, 20); return [V(P(head() - 90 + u * 120, -95), 62 + u * 40), V(f, 0)]; } },
-    { s: ST['Slateford'].s + 760, name: 'Edinburgh', fn: (u) => { const f = P(head()); const c = castle; return [V(P(head() - 170 + u * 50, -100), 120), new THREE.Vector3().lerpVectors(V(f, 0), c, 0.2 + u * 0.15)]; } },
-    { s: ME - 170, cut: true, fn: () => [at(ME + 66, -5.2, 4.9, 1), look(-8, 2.4)] },
-    { s: HB + 14, cut: true, fn: () => { const f = P(head() - 20); return [V(P(head() + 25, -9.5), 6.2), V(f, 2.5)]; } },
-    { s: ST['Dalry Road'].s - 60, name: 'Princes Street', fn: (u) => { const f = P(head() - 10); return [V(P(head() + 260 - u * 90, -80), 120 - u * 50), new THREE.Vector3().lerpVectors(V(f, 0), hotel, 0.12)]; } },
-    { s: ENDS - 372, cut: true, fn: (u) => { const f = P(head() - 13); return [V(P(head() + 11, 4.0), 2.9), V(f, 2.5)]; } },
-    { t: tArrive + 5, cut: true, fn: (u) => { const a = 2.62 + u * 0.55, d = 175 + u * 190; return [new THREE.Vector3(hotel.x + Math.cos(a) * d, hotel.y + 34 + u * 62, hotel.z + Math.sin(a) * d), new THREE.Vector3().lerpVectors(hotel, castle, 0.10 + 0.30 * u).setY(hotel.y + 4 + u * 18)]; } },
+    { sim: 0, d: 25, name: 'Balerno', fn: go_([1318, 5610, 62], [1392, 5566, 17], [1440, 5490, 4], [1480, 5508, 2]), tags: [[1424, 5488, 9, 'Balerno Station', ''], [1560, 5513, 3, 'Lanark Road', '']], tagAt: 13,
+      cap: ['Summer 1905', 'Balerno', 'Lanark Road climbs over the line at the end of the platform. The branch opened in 1874 to serve the mills along the Water of Leith, and passengers soon followed.'] },
+    { m: [1560, 5536], d: 11, fn: go_([1520, 5578, 30], [1560, 5566, 19], [1630, 5500, 3]), tags: [[1603, 5503, 13, 'Newmills', 'corn mill']] },
+    { m: [2101, 5320], d: 11, fn: go_([2066, 5306, 40], [2112, 5296, 30], [2200, 5206, 4]), tags: [[2203, 5216, 16, 'Balerno Mill', ''], [2128, 5240, 2, 'Lanark Road', '']] },
+    { m: [2340, 5226], d: 12, name: 'Currie', fn: go_([2352, 5238, 24], [2378, 5214, 13], [2446, 5166, 2]), tags: [[2434, 5165, 3, 'Currie Bowling Green', 'the club still plays here']],
+      cap: ['Mile 1', 'Coming into Currie', 'The green by the river is marked on the old Ordnance Survey map, and the bowling club is there to this day.'] },
+    { m: [2640, 5030], d: 17, fn: go_([2692, 4928, 24], [2708, 4936, 14], [2752, 4988, 3]), tags: [[2763, 5021, 24, 'Currie Kirk', ''], [2739, 4949, 3, 'Currie Bridge', ''], [2725, 4992, 5, 'Kirkgate', '']],
+      cap: ['Currie', 'Kirk, bridge and station', 'The Kirkgate drops from Lanark Road to the old bridge, then passes beneath the railway to the kirk.'] },
+    { m: [2780, 4966], d: 10, fn: go_([2676, 4919, 6], [2716, 4905, 4.2], [2800, 4887, 3]), tags: [[2728, 4886, 11, 'Post Office', ''], [2805, 4872, 14, 'Lanark Road', 'Currie village']] },
+    { m: [3060, 4856], d: 15, name: 'Kinleith', fn: go_([3020, 4900, 58], [3076, 4868, 36], [3215, 4792, 26]), tags: [[3222, 4800, 86, 'Kinleith Paper Mill', 'its 280 ft chimney was built in 1878']],
+      cap: ['The biggest mill on the river', 'Kinleith', 'Paper was made here from 1792, and the branch ran right past the doors.'] },
+    { m: [3495, 4597], d: 12, fn: go_([3478, 4612, 34], [3522, 4588, 21], [3640, 4484, 6]), tags: [[3650, 4500, 14, 'Woodhall Mill', 'paper'], [3656, 4440, 12, 'Juniper Green', '']] },
+    { m: [3800, 4395], d: 12, name: 'Juniper Green', fn: go_([3776, 4361, 7], [3806, 4338.5, 4.2], [3858, 4299, 4.5]), tags: [[3855, 4283, 18, 'St Margaret’s Church', 'taken down in the early 1970s'], [3806, 4327, 9, 'Railway Inn', '']],
+      cap: ['Juniper Green', 'On Lanark Road', 'A made road of rolled stone, pale and dusty in summer. Guidebooks of the 1880s called the village “a favourite summer retreat of families from Edinburgh”.'] },
+    { m: [3850, 4372], d: 11, fn: go_([3836, 4398, 18], [3868, 4384, 11], [3925, 4318, 3]), tags: [[3886, 4351, 7, 'Juniper Green Station', ''], [3935, 4283, 24, 'Wright’s Mill', 'corn']] },
+    { m: [3870, 4362], d: 10, fn: go_([3866, 4160, 9], [3842, 4160, 6], [3838, 4127, 6], [3830, 4132, 6]), tags: [[3833, 4129, 13, 'Woodhall Terrace', '']],
+      cap: ['Juniper Green', 'Woodhall Terrace', 'New villas for a growing village, with flat roofs railed in wrought iron. The rest of the street was still open field.'] },
+    { m: [3920, 4330], d: 10, fn: go_([3788, 4098, 20], [3818, 4098, 15.5], [3900, 4215, -4]), tags: [[3855, 4283, 18, 'St Margaret’s', ''], [3995, 4175, 20, 'Free Church', 'now the parish church']] },
+    { m: [4150, 4220], d: 18, fn: go_([4120, 4158, 46], [4172, 4096, 21], [4232, 4026, 2], [4240, 4030, 0]), tags: [[4226, 4019, 3, 'Juniper Green Bowling Club', 'opened 1888 · now the City Bypass'], [4184, 4028, 11, 'The Manse', ''], [4254, 4081, 5, 'The branch', '60 ft below the road']],
+      cap: ['Juniper Green', 'The bowling green', 'Level with Lanark Road, beside the manse, until a compulsory purchase order in 1977. The City Bypass now cuts through this spot.'] },
+    { m: [4262, 4076], d: 11, fn: go_([4262, 4112, 34], [4288, 4096, 22], [4326, 4014, 6]), tags: [[4322, 3998, 10, 'Curriemuirend Inn', 'known today as Tanners']] },
+    { m: [4870, 4093], d: 17, name: 'Colinton', fn: go_([4884, 4112, 40], [4920, 4076, 19], [4984, 3992, 3]), tags: [[4985, 4041, 13, 'Spylaw House', ''], [5022, 3934, 9, 'Colinton Station', ''], [4930, 3990, 4, 'Gillespie Road', '']],
+      cap: [mi(ST['Colinton'].s), 'Colinton', 'The station lay below the village beside Spylaw Park. The engines were a special small-wheeled class, the ‘Balerno tanks’ or ‘Threepenny Bits’.'] },
+    { s: TUN[0] + 9, d: 12, tunnel: true, fn: () => { const b = P(head() - 15.5); return [V(b, 4.85), V(P(head() + 30), 3.0)]; }, cap: ['Into the dark', 'Colinton tunnel', 'A curving bore 150 yards long, now on the Water of Leith Walkway and painted with Stevenson’s “From a Railway Carriage”.'] },
+    { s: TUN[1] + 30, d: 11, name: 'The Dell', fn: go_([5090, 3800, 40], [5104, 3796, 27], [5190, 3868, 4]), tags: [[5180, 3860, 20, 'Colinton Parish Church', ''], [5212, 3893, 30, 'Spylaw Mill', '']] },
+    { m: [4976, 3530], d: 11, fn: go_([4930, 3490, 36], [4950, 3452, 27], [5080, 3400, 4]), tags: [[5112, 3400, 14, 'Kates Mill', 'paper']], cap: ['Colinton Dell', 'Through the gorge', 'The old trackbed is now the riverside walk.'] },
+    { m: [5190, 3077], d: 14, name: 'Slateford', fn: go_([5088, 3070, 30], [5106, 3030, 17], [5146, 2946, 3]), tags: [[5130, 2980, 3, 'Lanark Road', ''], [5150, 2925, 14, 'Union Canal', 'over the railway']],
+      cap: ['Redhall', 'Under the road, under the canal', 'The branch dips below Lanark Road and then the Union Canal, and joins the main line.'] },
+    { s: via.s0 - 150, d: 16, fn: (u) => [slatefordCam.clone(), new THREE.Vector3().lerpVectors(V(viaMid, 0), V(P(head() - 20), 0), 0.12 + 0.4 * u)], tags: [[5470, 2643, 9, 'Railway viaduct', ''], [5508, 2650, 20, 'Slateford Aqueduct', 'opened 1822']],
+      cap: ['Slateford', 'Viaduct and aqueduct', 'Railway and canal cross the Water of Leith side by side. Both are still in use.'] },
+    { m: [6500, 1668], d: 14, name: 'Edinburgh', fn: go_([6440, 1716, 50], [6462, 1690, 38], [6545, 1560, 12]), tags: [[6515, 1564, 42, 'St Michael’s Church', ''], [6600, 1462, 10, 'Caledonian Brewery', '']],
+      cap: ['West Edinburgh', 'Slateford Road', 'Tenements, breweries and the tower of St Michael’s, with the Castle ahead.'] },
+    { m: [7030, 1064], d: 11, fn: go_([6990, 1066, 58], [7020, 1036, 46], [7128, 830, 14]), tags: [[7040, 590, 86, 'St Mary’s Cathedral', '']] },
+    { s: ENDS - 120, d: 24, name: 'Princes Street', fn: () => { const f = P(head() - 13); return [V(P(head() + 11, 4.0), 2.9), V(f, 2.5)]; }, cap: ['Journey’s end', 'Princes Street Station', 'The Caledonian Railway’s Edinburgh terminus. It closed in 1965.'] },
+    { sim: tArrive + 4, d: 28, fn: (u) => { const a = 2.62 + u * 0.55, d = 175 + u * 190; return [new THREE.Vector3(hotel.x + Math.cos(a) * d, hotel.y + 34 + u * 62, hotel.z + Math.sin(a) * d), new THREE.Vector3().lerpVectors(hotel, castle, 0.10 + 0.30 * u).setY(hotel.y + 4 + u * 18)]; }, tags: [], cap: ['Today', 'The Caledonian', 'Platforms and train shed are gone and the branch is a riverside walk, but the red sandstone hotel still stands.'] },
   ];
-  shots.forEach(sh => { sh.t0 = sh.t ?? (sh.s !== undefined ? timeAt(sh.s) : 0); });
-  shots.forEach((sh, i) => { sh.t1 = i < shots.length - 1 ? shots[i + 1].t0 : END; });
+  let END = 0; shots.forEach(q => { q.sim0 = q.sim ?? timeAt(q.s ?? sAt(...q.m)); q.t0 = END; END += q.d; q.t1 = END; q.cut = true; });
+  const shotAt = (tt) => Math.max(0, shots.findLastIndex(q => q.t0 <= tt + 1e-6)), simOf = (tt, k = shotAt(tt)) => shots[k].sim0 + tt - shots[k].t0;
+  const tagList = [], tagShot = []; shots.forEach((q, k) => (q.tags || []).forEach(([x, y, h, n, sub]) => { const p = X(x, y, h); tagList.push([p.x, p.y, p.z, n, sub]); tagShot.push(k); })); const tags = makeTags(scene, tagList);
   // keep the camera's own path clear: fell anything within a few metres of the lens or right in front of it
-  const clearings = [], cl = {}; for (let f = 0; f <= 1; f += 0.1) for (const w of [-90, -45, 0, 45]) { const m = P(viaMidS + w); clearings.push([slatefordCam.x + (m.x - slatefordCam.x) * f, slatefordCam.z + (m.z - slatefordCam.z) * f, 13 + 5 * f]); } for (let tt = 0; tt < END; tt += 0.8) { const k = Math.max(0, shots.findLastIndex(q => q.t0 <= tt)), q = shots[k]; [cur.s] = stateAt(tt); const [a, b] = q.fn((tt - q.t0) / Math.max(0.01, q.t1 - q.t0)), d = b.clone().sub(a), l = d.length(); if (a.y - getH(a.x, a.z) > 45) continue;
-    for (let f = 0; f <= Math.min(l * 0.85, 70); f += 9) { const p = a.clone().addScaledVector(d, f / l); if (p.y - getH(p.x, p.z) > 26) continue; const key = `${Math.round(p.x / 5)},${Math.round(p.z / 5)}`; if (!cl[key]) { cl[key] = 1; clearings.push([p.x, p.z, f < 12 ? 9 : 6]); } } }
+  const clearings = [], cl = {}; for (let f = 0; f <= 1; f += 0.1) for (const w of [-90, -45, 0, 45]) { const m = P(viaMidS + w); clearings.push([slatefordCam.x + (m.x - slatefordCam.x) * f, slatefordCam.z + (m.z - slatefordCam.z) * f, 13 + 5 * f]); } for (let tt = 0; tt < END; tt += 0.8) { const k = shotAt(tt), q = shots[k]; [cur.s] = stateAt(simOf(tt, k)); const [a, b] = q.fn((tt - q.t0) / Math.max(0.01, q.t1 - q.t0)), d = b.clone().sub(a), l = d.length(); if (a.y - getH(a.x, a.z) > 45) continue;
+    for (let f = 0; f <= Math.min(l * 0.9, 190); f += 9) { const p = a.clone().addScaledVector(d, f / l); if (p.y - getH(p.x, p.z) > 26) continue; const key = `${Math.round(p.x / 5)},${Math.round(p.z / 5)}`; if (!cl[key]) { cl[key] = 1; clearings.push([p.x, p.z, f < 12 ? 9 : 6]); } } }
+  const sight = []; shots.forEach((q, k) => { [cur.s] = stateAt(q.sim0 + q.d * 0.6); for (const uu of [0.15, 0.5, 0.9]) { const [a] = q.fn(uu); for (const t of [...(q.tags || []).map(t => X(t[0], t[1], 2)), V(P(cur.s), 1), V(P(cur.s - 30), 1)]) { const d = t.clone().sub(a), l = d.length(); if (l > 420) continue; for (let f = 0; f < l - 4; f += 6) { const p = a.clone().addScaledVector(d, f / l); if (p.y - getH(p.x, p.z) < 19) clearings.push([p.x, p.z, 7.5]); } } } });
   const cgrid = new Map(); clearings.forEach(c => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = `${Math.floor(c[0] / 12) + i},${Math.floor(c[1] / 12) + j}`; (cgrid.get(k) || cgrid.set(k, []).get(k)).push(c); } });
   const termP = P(ENDS - 120), kept = []; for (let i = 0; i < treesL.length; i += 4) { const x = treesL[i], z = treesL[i + 1], c = treesL[i + 3] > 6 ? null : cgrid.get(`${Math.floor(x / 12)},${Math.floor(z / 12)}`); if (Math.hypot(x - termP.x, z - termP.z) < 150) continue; if (treesL[i + 3] < 7 && D.stations.some(S => { const p = P(S.s); return S.kind === 'branch' && (p.x - x) ** 2 + (p.z - z) ** 2 < 62 * 62; })) continue; if (!c || !c.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < q[2] ** 2)) kept.push(x, z, treesL[i + 2], treesL[i + 3]); }
   // rough grass and nettles along the lineside
   for (let ss = 10; ss < J; ss += 0.055) { const v = Math.sin(ss * 127.1) * 43758.5, h = v - Math.floor(v), v2 = Math.sin(ss * 311.7) * 24634.6, g = v2 - Math.floor(v2), off = (g > 0.5 ? 1 : -1) * (3.9 + 13 * h * h); if (ss > TUN[0] - 4 && ss < TUN[1] + 4 || D.stations.some(S => Math.abs(S.s - ss) < S.len / 2 + 8 && Math.abs(off) < 14)) continue; const o = path.at(ss, off, {}); if (Math.abs(getH(o.x, o.z) - o.y) > 12) continue; const w = riverPt(o.x, o.z); if (Math.hypot(w[0] - o.x, w[2] - o.z) < w[3] / 2 + 1) continue; kept.push(o.x, o.z, (h * 7 % 1) > 0.965 ? 0.6 + 0.4 * g : 0.22 + 0.42 * ((g * 13) % 1), (h * 7 % 1) > 0.965 ? 9 : 8); }
   const trees = new Trees(scene, new Float32Array(kept), kinds, [], SUN);
 
-  const mi = (ss) => { const q = Math.round((ss - sStart) / 1609.34 * 4) / 4, w = Math.floor(q), f = ['', '¼', '½', '¾'][Math.round((q - w) * 4)]; return `Mile ${w || ''}${f}` || 'Mile 0'; };
-  const captions = [
-    { t: 0.5, when: 'Summer 1905', title: 'Balerno', text: 'The station sits in a cutting on a curve, with Lanark Road bridging the line at the end of the platform and the goods yard running off towards the river. Westward the line swung north and fell away to rejoin the main line at Ravelrig Junction.' },
-    { s: sStart + 1100, when: 'The Water of Leith', title: 'A line built for the mills', text: 'Paper, snuff, flour and leather mills lined the river. Twenty-two of them stood between Slateford and Balerno. The branch opened in 1874 to carry their traffic, and passengers came with it.' },
-    { s: ST['Currie'].s - 160, when: mi(ST['Currie'].s), title: 'Currie', text: 'The largest station on the branch, with its only passing loop. Beyond the village the line runs past the great Kinleith paper mill.' },
-    { s: ST['Juniper Green'].s - 280, when: mi(ST['Juniper Green'].s), title: 'Juniper Green', text: 'Mill workers’ cottages by the water, with newer villas for Edinburgh commuters up on the Lanark Road.' },
-    { s: ST['Colinton'].s - 195, when: mi(ST['Colinton'].s), title: 'Colinton', text: 'The station sits below the old village and Spylaw Mill. The Caledonian built a special class of small-wheeled tank engine for these gradients and curves: the ‘Balerno tanks’, or ‘Threepenny Bits’.' },
-    { s: TUN[0] - 60, when: 'Into the dark', title: 'Colinton tunnel', text: 'A curving bore, 150 yards long, under the village. Today it carries the Water of Leith Walkway and a mural of Robert Louis Stevenson’s “From a Railway Carriage”.' },
-    { s: TUN[1] + 170, when: 'Colinton Dell', title: 'Through the gorge', text: 'The wooded dell past Katesmill and Redhall. The old trackbed is now the riverside walkway.' },
-    { s: via.s0 - 470, when: 'Slateford', title: 'Aqueduct and viaduct', text: 'The branch passes under Lanark Road at Redhall and then under the Union Canal, joins the main line, and crosses the Caledonian viaduct beside the canal’s 1822 aqueduct.' },
-    { s: ST['Slateford'].s + 520, when: 'West Edinburgh', title: 'Merchiston and Dalry', text: 'Into tenement Edinburgh: works chimneys at Fountainbridge, the Castle on its rock ahead, and expresses for Glasgow and the south on the other track.' },
-    { s: ST['Dalry Road'].s - 50, when: 'Journey’s end', title: 'Princes Street', text: 'The Caledonian Railway’s Edinburgh terminus, fronted by its red sandstone hotel of 1903. The station closed in 1965; the hotel still stands.' },
-    { t: tArrive + 9, when: 'Today', title: 'The Caledonian', text: 'The platforms and train shed are long gone and the branch is a riverside walk, but the red sandstone hotel still looks across West Princes Street Gardens to the Castle.' },
-  ];
-  captions.forEach(c => { c.t0 = c.t ?? timeAt(c.s); });
-  const chapters = shots.filter(s => s.name).map(s => ({ name: s.name, t: Math.max(0, s.t0 - (s.name === 'Balerno' ? 0 : 3)) }));
+  const captions = shots.filter(q => q.cap).map(q => ({ t0: q.t0 + (q.t0 ? 0.7 : 7.9), len: Math.min(11, q.d - 1.6), when: q.cap[0], title: q.cap[1], text: q.cap[2] }));
+  const chapters = shots.filter(s => s.name).map(s => ({ name: s.name, t: s.t0 }));
 
   // ---- UI
   const hud = $('hud'), cap = $('caption'), scrub = $('scrub'), chapEl = $('chap'), readout = $('readout');
@@ -234,6 +238,12 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
     const depth = Math.min(bs - TUN[0] - 6, TUN[1] - 6 - bs);
     return best < 16 && pos.y < o.y + 6.4 && pos.y > o.y - 2 ? Math.max(0, Math.min(1, (depth + 4) / 14)) : 0;
   };
+  // after a cut, run the smoke for a while unseen so that it is already hanging in the air
+  let lastShot = 0; const preroll = (simT) => {
+    smoke.clear(); lastChuff = null; const keep = []; let lb = null;
+    for (let q = Math.max(0, simT - 11); q < simT; q += 0.1) { const [s, v] = stateAt(q), p = P(s - 2), b = Math.floor(s / (0.686 * Math.PI / 2)), eff = THREE.MathUtils.clamp(1.1 - v / 26, 0.35, 1) * (path.slope(s) < -0.005 ? 0.6 : 1), tun = s > TUN[0] && s < TUN[1] + 2; if (lb !== null && !tun) for (let k = 0; k < Math.min(3, b - lb); k++) for (let j = 0; j < 3; j++) smoke.emit(p.x, p.y + 4, p.z, p.tx * v * 0.25 + (Math.random() - 0.5) * 1.5, 4 + eff * 7 + Math.random() * 2, p.tz * v * 0.25 + (Math.random() - 0.5) * 1.5, { size0: 0.9, size1: 7 + eff * 7, life: 4 + eff * 4, alpha: 0.45 + eff * 0.2, shade: 0.55 + Math.random() * 0.3, ceil: 1e9 }); lb = b;
+      if (Math.round(q * 10) % 4 === 0) { const [cs, cv] = [P(s), 3200]; rail.chimneys.forEach(c => { if (Math.hypot(c.x - cs.x, c.z - cs.z) < cv) smoke.emit(c.x, c.y + 0.5, c.z, 0.5, 1.6, 0, { size0: 2, size1: 26, life: 16, alpha: 0.28, shade: 0.35 }); }); } smoke.update(0.1); }
+  };
   let inside = 0, subK = 0, shot0 = 0; const EXPO = 0.92;
 
   const SUB = +(Q.get('sub') || 4);
@@ -243,19 +253,19 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
     st.t = Math.min(END, st.t + dt);
     if (RENDER) sound.tAt = st.t;
     if (st.t >= END) st.playing = false, syncButtons();
-    const [s, v] = stateAt(st.t);
+    let sh = shotAt(st.t); if (subK > 0) sh = Math.min(sh, shot0); else shot0 = sh;      // never let a cut fall inside one exposure
+    const simT = simOf(st.t, sh), [s, v] = stateAt(simT); if (sh !== lastShot) { lastShot = sh; preroll(simT); }
     cur.s = s; cur.v = v;
     train.place(s, s);
     scene.updateMatrixWorld();
 
     // express on the up line, timed to pass near Merchiston
-    const se = sMeet + vEx * (tMeet - st.t);
+    const se = sMeet + vEx * (tMeet - simT);
     const exOn = se > J - 400 && se - express.length < ENDS && se < ENDS + 400;
     express.v.forEach(x => x.root.visible = exOn);
     if (exOn) express.place(Math.min(se, ENDS + 900), -se);
 
     // camera
-    let sh = 0; while (sh < shots.length - 1 && st.t >= shots[sh + 1].t0) sh++; if (subK > 0) sh = Math.min(sh, shot0); else shot0 = sh;      // never let a cut fall inside one exposure
     const A = shots[sh], u = THREE.MathUtils.clamp((st.t - A.t0) / Math.max(0.01, A.t1 - A.t0), 0, 1);
     let [p, q] = A.fn(u);
     const B = shots[sh + 1], bl = B ? (B.blend ?? 3.2) : 0;
@@ -333,14 +343,14 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
       const joint = Math.floor(s / 13.7);
       if (joint !== lastClick && v > 2) { sound.click(Math.min(1, v / 20) * 0.6 * Math.max(0, 1 - camera.position.distanceTo(P0) / 300)); }
       lastClick = joint;
-      [['dep', WAIT - 3.5], ['tun', timeAt(TUN[0] - 160)], ['arr', tArrive - 25]].forEach(([k, tt]) => { if (st.t > tt && st.t - dt <= tt && !whistled.has(k)) { whistled.add(k); sound.whistle(k === 'tun' ? 2.2 : 1.4, 0.22 * Math.max(0.15, 1 - camera.position.distanceTo(P0) / 600)); } });
+      [['dep', WAIT - 3.5], ['tun', timeAt(TUN[0] - 160)], ['arr', tArrive - 25]].forEach(([k, tt]) => { if (simT > tt && simT - dt <= tt && !whistled.has(k)) { whistled.add(k); sound.whistle(k === 'tun' ? 2.2 : 1.4, 0.22 * Math.max(0.15, 1 - camera.position.distanceTo(P0) / 600)); } });
       if (st.t < 1) whistled.clear();
     }
     sound.ambient(0.06 + Math.min(0.2, camera.position.y - getH(camera.position.x, camera.position.z)) * 0 + 0.04, Math.min(0.5, v / 40) * Math.max(0, 1 - camera.position.distanceTo(P0) / 250));
 
     // captions & HUD
     let ci = -1; captions.forEach((c, i) => { if (st.t >= c.t0) ci = i; });
-    const showCap = ci >= 0 && st.t - captions[ci].t0 < 13 && st.cam !== 'free';
+    const showCap = ci >= 0 && st.t - captions[ci].t0 < captions[ci].len && st.cam !== 'free';
     if (ci !== capIdx) { capIdx = ci; if (ci >= 0) { const c = captions[ci]; cap.querySelector('.when').textContent = c.when; cap.querySelector('h2').textContent = c.title; cap.querySelector('p').textContent = c.text; } }
     cap.classList.toggle('on', showCap);
     if (document.activeElement !== scrub) scrub.value = Math.round(st.t / END * 1000);
@@ -349,6 +359,9 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
     const miles = Math.max(0, (s - sStart) / 1609.34);
     readout.textContent = `${Math.round(v * 2.237)} mph · ${miles.toFixed(1)} miles from Balerno`;
 
+    rail.roads.traffic.update(simT);
+    tags.forEach((g, i) => { const on = tagShot[i] === sh && st.cam === 'cine', a = st.t - A.t0 - (A.tagAt || 1.4), e = A.t1 - st.t - 0.5; g.material.opacity = on ? Math.max(0, Math.min(1, a / 0.8, e / 0.6)) : 0; g.visible = g.material.opacity > 0; });
+
     terrain.update(camera, RENDER ? 9999 : 6);
     water.update(dt);
     if (RENDER && ci >= 0 && false) { const a = st.t - captions[ci].t0; cap.style.opacity = showCap ? Math.min(1, a / 0.9, (13 - a) / 0.9) : 0; }
@@ -356,7 +369,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
 
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); film.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   // warm up: build nearby terrain before the reveal
-  const s0 = stateAt(st.t); cur.s = s0[0];
+  const s0 = stateAt(simOf(st.t)); cur.s = s0[0];
   const [p0, q0] = shots[0].fn(0); camera.position.copy(p0); camera.lookAt(q0);
   terrain.update(camera, 9999);
   syncButtons(); setCam(st.cam);
@@ -371,14 +384,14 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr) {
     const wrap = (t, w) => { const L = []; let l = ''; for (const x of t.split(' ')) { const n = l ? l + ' ' + x : x; if (g.measureText(n).width > w && l) { L.push(l); l = x; } else l = n; } L.push(l); return L; };
     const FELL = '"IM Fell English", Georgia, serif', SANS = '"Libre Franklin", "Helvetica Neue", sans-serif';
     const T0 = 7.5, endT = END - 11;
-    const list = [{ t0: 1.0, len: T0 - 1.2, k: 'title' }, ...captions.map((q, i) => ({ ...q, t0: Math.max(q.t0, i ? 0 : T0 + 0.6), len: i === captions.length - 1 ? Math.max(6, endT - q.t0 - 0.6) : 11, k: 'cap' + i })), { t0: endT, len: 10.6, k: 'end' }];
+    const list = [{ t0: 1.0, len: T0 - 1.2, k: 'title' }, ...captions.map((q, i) => ({ ...q, len: i === captions.length - 1 ? Math.max(6, endT - q.t0 - 0.6) : q.len, k: 'cap' + i })), { t0: endT, len: 10.6, k: 'end' }];
     return (t) => {
       const q = list.findLast(v => t >= v.t0 && t < v.t0 + v.len); F.uFade.value = Math.min(1, t / 1.4, (END - t) / 1.6); if (!q) { F.uO.value = 0; return; }
       const a = t - q.t0; F.uO.value = Math.max(0, Math.min(1, a / 0.9, (q.len - a) / 0.9)); if (key === q.k) return; key = q.k;
       const W = c.width = film.w, H = c.height = film.h, s = H / 1080; g.clearRect(0, 0, W, H); g.textBaseline = 'alphabetic'; g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14 * s; g.shadowOffsetY = 1.5 * s;
       if (q.k === 'title') { g.textAlign = 'center'; g.fillStyle = '#f6ecd6'; g.font = `${104 * s}px ${FELL}`; g.fillText('The Balerno Branch', W / 2, H * 0.47); g.font = `italic ${40 * s}px ${FELL}`; g.fillStyle = '#e8c98a'; g.fillText('Balerno to Princes Street by the Water of Leith, summer 1905', W / 2, H * 0.47 + 66 * s); }
       else if (q.k === 'end') { const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(8,9,11,.74)'); v.addColorStop(1, 'rgba(8,9,11,.74)'); g.shadowBlur = 0; g.fillStyle = v; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.fillStyle = '#e8c98a'; g.font = `italic ${36 * s}px ${FELL}`; g.fillText('Traced from the Ordnance Survey 25-inch maps of the 1890s and 1900s', W / 2, H * 0.36);
-        g.fillStyle = '#f1e8d4'; g.font = `400 ${25 * s}px ${SANS}`; ['Map images reproduced with the permission of the National Library of Scotland  ·  maps.nls.uk', 'Terrain: Mapzen / AWS Terrain Tiles, corrected to the heights printed on the maps', 'Stone, slate, ground and sky photographs: Poly Haven (CC0)  ·  Trees: EZ-Tree  ·  three.js', 'Building heights, colours and the train’s timetable are interpretation'].forEach((l, i) => g.fillText(l, W / 2, H * 0.36 + (74 + i * 46) * s)); }
+        g.fillStyle = '#f1e8d4'; g.font = `400 ${25 * s}px ${SANS}`; ['Map images reproduced with the permission of the National Library of Scotland  ·  maps.nls.uk', 'Terrain: Mapzen / AWS Terrain Tiles, corrected to the heights printed on the maps', 'Stone, slate, ground and sky photographs: Poly Haven (CC0)  ·  Trees: EZ-Tree  ·  three.js', 'Village history: juniperGREEN300 and Currie & District Local History Society'.replace('juniperGREEN300', 'Juniper Green 300'), 'Building heights, colours, people and the timetable are interpretation'].forEach((l, i) => g.fillText(l, W / 2, H * 0.36 + (74 + i * 46) * s)); }
       else { const x = 92 * s, w = 760 * s, y1 = H - 96 * s; g.textAlign = 'left'; g.font = `400 ${26 * s}px ${SANS}`; const L = wrap(q.text, w), y0 = y1 - (L.length - 1) * 37 * s; const v = g.createRadialGradient(x + w * 0.35, y0, 0, x + w * 0.35, y0, w * 0.95); v.addColorStop(0, 'rgba(6,7,9,.52)'); v.addColorStop(1, 'rgba(6,7,9,0)'); g.shadowBlur = 0; g.fillStyle = v; g.fillRect(0, 0, W, H); g.shadowBlur = 12 * s;
         g.fillStyle = '#f1e8d4'; L.forEach((l, i) => g.fillText(l, x, y0 + i * 37 * s)); g.font = `${68 * s}px ${FELL}`; g.fillStyle = '#f8efdc'; g.fillText(q.title, x - 2 * s, y0 - 50 * s); g.font = `italic ${31 * s}px ${FELL}`; g.fillStyle = '#e8c98a'; g.fillText(q.when, x, y0 - 128 * s); }
       film.tO.dispose(); film.tO.needsUpdate = true;

@@ -1,4 +1,6 @@
 // The railway: alignment, permanent way, structures, stations, landmarks
+import { buildRoads } from './roads.js';
+import { buildLandmarks } from './landmarks.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getH, wallMaterial, gableGeo, stoneMat, surfaceMat, STONE } from './world.js';
@@ -102,7 +104,7 @@ function mergeStatic(scene, from, cell = 1000) {
   }
 }
 
-export function buildRailway(scene, D, path, renderer) {
+export function buildRailway(scene, D, path, renderer, bld) {
   const startChildren = scene.children.length;
   const L = path.len, J = D.junction, TUN = D.tunnel;
   const st = Object.fromEntries(D.stations.map(s => [s.name, s]));
@@ -486,8 +488,6 @@ export function buildRailway(scene, D, path, renderer) {
     g.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); g.position.set(x, y, z); g.rotation.y = 0.35; scene.add(g); }
   spire(Lm.stcuthbert, null, [8, 34], 18, 0.3);
   spire(Lm.stjohn, null, [8, 26], 0, 0.3);
-  spire(Lm.currie_kirk, null, [5, 13], 6, 0.6);
-  spire(Lm.colinton_kirk, null, [5, 15], 8, 0.2);
   // Craiglockhart Hydropathic on its hill
   { const [x, z] = Lm.craiglockhart_hydro; const y = getH(x, z); const g = new THREE.Group();
     const b = new THREE.Mesh(new THREE.BoxGeometry(90, 24, 20), stoneM); b.position.y = 9; g.add(b);
@@ -559,6 +559,7 @@ export function buildRailway(scene, D, path, renderer) {
 
   // road overbridges (Lanark Road crosses the branch at Redhall)
   (D.road_bridges || []).forEach(rb => {
+    if (rb.road) return;                              // carried on the modelled roads, below
     path.at(rb.s, 0, o); const tY = o.y, cx = o.x, cz = o.z;
     const [dx, dz] = rb.dir, half = rb.s > J ? 13 : 11, bw = (rb.w || 8) / 2;
     let gy = 0; for (const k of [-1, 1]) gy = Math.max(gy, getH(cx + dx * half * k, cz + dz * half * k));
@@ -657,6 +658,10 @@ export function buildRailway(scene, D, path, renderer) {
   fp.forEach(([x, y, z, a], i) => { q.setFromEuler(new THREE.Euler(Math.sin(a) * 0.05, a, Math.cos(a * 2) * 0.05)); fpm.setMatrixAt(i, m4.compose(v3.set(x, y, z), q, one)); }); fpm.castShadow = true; scene.add(fpm);
   scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(fw), new THREE.LineBasicMaterial({ color: 0x4a453c, transparent: true, opacity: 0.4 })));
 
+  // ---- roads and village landmarks
+  { const wx = (x) => (x / 4 + 192 - D.w / 2) * D.mpp; D.villages = [[2640, 3060], [3530, 4340], [5430, 5600], [4880, 5300]].map(v => v.map(wx)); }
+  out.roads = buildRoads(scene, D, path, bld, { add, stoneM, folk }); out.landmarks = buildLandmarks(scene, D, out.roads.lanes, { slateM, folk });
+
   // ---- people
   const cap = (r, l, x, y, z, rx, rz) => new THREE.CapsuleGeometry(r, l, 3, 8).rotateX(rx).rotateZ(rz).translate(x, y, z), lat = (p, sz = 0.72) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), 14).scale(1, 1, sz), NI = (L) => mergeGeometries(L.map(g => g.index ? g.toNonIndexed() : g));
   const bodyG = [NI([lat([[0.13, 0.62], [0.2, 0.64], [0.185, 0.95], [0.225, 1.22], [0.215, 1.36], [0.12, 1.45], [0.06, 1.5]]), new THREE.CylinderGeometry(0.085, 0.06, 0.8, 9).translate(0.095, 0.42, 0), new THREE.CylinderGeometry(0.085, 0.06, 0.8, 9).translate(-0.095, 0.42, 0.03), cap(0.052, 0.5, 0.255, 1.08, 0.02, -0.12, 0.12), cap(0.052, 0.5, -0.255, 1.08, 0.05, -0.3, -0.12), new THREE.BoxGeometry(0.09, 0.06, 0.22).translate(0.095, 0.03, 0.04), new THREE.BoxGeometry(0.09, 0.06, 0.22).translate(-0.095, 0.03, 0.07)]),
@@ -673,7 +678,7 @@ export function buildRailway(scene, D, path, renderer) {
 function nearestS(path, x, z) { let b = 0, bd = 1e18; for (let i = 0; i < path.n; i += 4) { const d = (path.x[i] - x) ** 2 + (path.z[i] - z) ** 2; if (d < bd) { bd = d; b = i; } } return b; }
 
 // stone arcade along a path (viaduct / aqueduct)
-function arches(path, s0, s1, wl, wr, bottom, span, mat, scene, topOff = -0.25, flat = null) {
+export function arches(path, s0, s1, wl, wr, bottom, span, mat, scene, topOff = -0.25, flat = null) {
   const n = Math.max(1, Math.round((s1 - s0) / span)), sp = (s1 - s0) / n, pier = Math.min(3.2, sp * 0.2);
   const o = {}, o2 = {};
   for (let k = 0; k < n; k++) {

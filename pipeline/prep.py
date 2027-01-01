@@ -21,6 +21,16 @@ A += 42 * np.exp(-(d / 95) ** 4) * (1 + 0.12 * np.sin(xx * 0.31) * np.cos(yy * 0
 tail = np.clip(((xx - cx) * MPP) / 700, 0, 1) * (np.abs((yy - cy) * MPP) < 70)
 A += 25 * tail * np.exp(-(((yy - cy) * MPP) / 60) ** 2) * (xx > cx) * (1 - np.clip(((xx - cx) * MPP - 100) / 900, 0, 1))
 
+# the 1980s City Bypass cutting is in the modern elevation model: fill it from the ground on either side
+import cv2
+_bp = json.load(open('nls/modern.json'))['bypass']; import sys as _s; _s.path.insert(0, 'nls'); import trace as _TR
+_m = np.zeros((H, W), np.uint8); _k = np.zeros((H, W), np.uint8); _q = lambda P: [np.round(np.array(P) / 4 + [192, 128]).astype(np.int32)]
+for _p in _bp: cv2.polylines(_m, _q(_p), False, 1, int(95 / MPP))
+cv2.polylines(_k, _q(_TR.LINE), False, 1, int(130 / MPP)); _hole = (_m > 0) & (_k == 0)
+_B = A.copy(); _idx = nd.distance_transform_edt(_hole, return_distances=False, return_indices=True); _B[_hole] = A[tuple(_idx)][_hole]
+for _ in range(900): _g = (np.roll(_B, 1, 0) + np.roll(_B, -1, 0) + np.roll(_B, 1, 1) + np.roll(_B, -1, 1)) / 4; _B[_hole] = _g[_hole]
+print('bypass filled: cells', int(_hole.sum()), 'deepest change', round(float((_B - A).max()), 1), 'm'); A = _B
+
 def to_world(lat, lon):
     x, y = px(lat, lon)
     return np.array([(x - W / 2) * MPP, (y - H / 2) * MPP])
@@ -128,6 +138,11 @@ for d_, i_, p_ in zip(dRT, ri, prof):
 wl = np.minimum.accumulate(np.minimum(wl, cap))
 wl = nd.gaussian_filter1d(wl, 25)
 wl = np.minimum(wl, cap + 0.5)
+# the water has to pass under the old road bridges, whose road heights are printed on the map (453 ft at Currie, 199 ft at Slateford)
+_rs = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(R, axis=0).T))])
+for p_, ft_, dr_ in [((2738, 4947), 453.4, 4.2), ((5545, 2683), 199, 4.0)]:
+    k_ = int(np.hypot(*(R - mos2w([p_])[0]).T).argmin()); up = np.maximum(_rs[k_] - _rs, 0); wl = np.minimum(wl, ft_ * 0.3048 - dr_ + np.maximum(up - 25, 0) * 0.018)
+wl = np.minimum.accumulate(wl); print('river at Currie Bridge', round(float(wl[int(np.hypot(*(R - mos2w([(2738, 4947)])[0]).T).argmin())]), 1), 'm')
 # deepen the valley floor to the river: the elevation model fills the gorge in
 fillin = np.maximum(nd.gaussian_filter1d(rz, 6) - 0.6 - wl, 0)
 gq = np.stack([(xx.ravel() - W / 2) * MPP, (yy.ravel() - H / 2) * MPP], 1)
@@ -197,6 +212,7 @@ for bb in bridges:
         mb[-1]['s1'] = max(mb[-1]['s1'], bb['s1']); mb[-1]['h'] = max(mb[-1]['h'], bb['h'])
     else: mb.append(bb)
 bridges = mb
+_kg = ts[cKDTree(T).query(mos2w([(2740.5, 4966.0)])[0])[1]]; bridges.append(dict(s0=float(_kg - 8), s1=float(_kg + 8), h=3.5, road='Kirkgate')); bridges.sort(key=lambda b: b['s0'])
 for bb in bridges:
     bb['type'] = 'viaduct' if (bb['s1'] - bb['s0'] > 60) else ('girder' if bb['h'] < 5 else 'arch')
 print('bridges', [(round(bb['s0']), round(bb['s1'] - bb['s0']), bb['h'], bb['type']) for bb in bridges])
@@ -314,12 +330,41 @@ k = np.clip((rd - ww + 1) / 2, 0, 1) * np.clip((ww + 24 - rd) / 8, 0, 1) * np.cl
 c, cd, cii = bandq(C, 40); cur = Af[c]; aqm = aq[cii]; ex = np.maximum(cd - 9.5, 0)
 v = np.clip(cur, CL + 0.6 - ex * 0.6, CL + 0.6 + ex * 0.6); v = np.where(cd < 6.3, np.minimum(v, CL - 1.3), v)
 Af[c] = np.where(aqm & (v > cur), cur, v)
-# roads climb to their bridges over the line
-u_ = lambda p, q: (M(*q) - M(*p)) / np.linalg.norm(M(*q) - M(*p))
-for s_, dv, wd in [(sLB, u_((1430, 5525), (1500, 5498)), 9), (sm(5139, 2962), u_((5060, 3040), (5213, 2905)), 10), (sm(4964, 3979), u_((4950, 3968), (4990, 3985)), 7)]:
-    k = int(s_ / 2); o_ = T[k]; deck = prof[k] + 6.7; rel = G - o_; al = rel @ dv; la = np.abs(rel @ np.array([-dv[1], dv[0]])); c = np.where((np.abs(al) < 75) & (la < 16))[0]
-    f = np.clip((np.abs(al[c]) - 11) / 58, 0, 1); tgt = deck * (1 - f) + Af[c] * f; ex = np.maximum(la[c] - wd / 2 - 0.6, 0); dt_ = cKDTree(T).query(G[c])[0]
-    ok = (np.abs(al[c]) > 9.5) & (dt_ > 6.5); Af[c] = np.where(ok, np.maximum(Af[c], np.minimum(tgt - ex * 1.1, tgt)), Af[c])
+# ---- roads: graded to the heights printed on them, over and under the railway
+RD = json.load(open('nls/roads.json'))
+FTS = dict(
+ lanark=[((974.5,5617),583),((1085,5573),579),((1195,5549),562),((1286,5530),546),((1357,5550),540),((1422,5529),526),((1463,5508),520),((1496,5508),516),((1592,5503),509),((1679,5462),514),((1765,5420),512),((1820,5390),518),((1902,5346),518),((1985,5311),514),((2061,5277),509),((2139,5231),503),((2202,5182),499),((2299,5151),497),((2378,5109),498),((2455,5062),494),((2529,5012),491),((2640,4936),480),((2658,4924),475),((2735,4897),476),((2806,4887),478),((2886,4856),474),((2971,4821),466),((3041,4772),468),((3110,4718),468),((3190,4679),462),((3269,4638),458),((3349,4596),455),((3427,4555),452),((3494,4522),450),((3573,4486),448),((3656,4439),442),((3741,4387),437),((3839,4314),421),((3873,4288),418),((3941,4239),417),((4019,4185),415),((4101,4142),417),((4134,4116),426),((4204,4062),425),((4283,4006),424),((4375,3966),419),((4443,3935),416),((4496,3903),413),((4528,3880),414),((4585,3807),398),((4606,3762),384),((4622,3724),374),((4659,3692),359),((4733,3628),340),((4779,3588),331),((4850,3526),329),((4908,3444),332),((4935,3375),328),((4954,3331),318),((4979,3289),309),((5008,3197),289),((5053,3061),262),((5087,3026),252),((5140,2970),242),((5215,2908),248),((5286,2858),241),((5363,2796),230),((5405,2765),220),((5478,2731),206),((5535,2690),200),((5590,2658),201)],
+ kirkgate=[((2747,4896),476),((2737,4940),455),((2739,4953),453.5),((2741,4970),452),((2736,4985),455),((2724,5017),476),((2727,5044),485)],
+ gillespie=[((4443,3936),416),((4937,3984),338),((4964,3971),335),((5013,3994),333),((5060,4003),331),((5110,4005),328),((5175,4001),322)])
+def near_s(P, p): return float(np.hypot(*(P - p).T).argmin())
+roads = []; lanz = None; road_cells = np.zeros(len(Af), bool); tT = cKDTree(T); tRv = cKDTree(R)
+for n_ in RD:
+    P = mos2w(RD[n_]['p']); P, rs_ = resample(P, 4); P = smooth(P, 1); nat = nd.map_coordinates(Af.reshape(H2, W2), [P[:, 1] / M2 + H2 / 2, P[:, 0] / M2 + W2 / 2], order=1)
+    nat = np.where(tT.query(P)[0] < 22, np.nan, nat); ok_ = np.isfinite(nat); nat = np.interp(rs_, rs_[ok_], nat[ok_]); zr = nd.gaussian_filter1d(nat, 9, mode='nearest')
+    if n_ in FTS:
+        k_ = np.array([near_s(P, mos2w([p])[0]) for p, _ in FTS[n_]]) * 4; f_ = np.array([f for _, f in FTS[n_]]) * 0.3048; o_ = np.argsort(k_); k_, f_ = k_[o_], f_[o_]
+        from scipy.interpolate import PchipInterpolator; zi = PchipInterpolator(k_, f_)(np.clip(rs_, k_[0], k_[-1])); zr = np.where((rs_ >= k_[0]) & (rs_ <= k_[-1]), zi, zr + np.where(rs_ < k_[0], zi[0] - np.interp(k_[0], rs_, zr), zi[-1] - np.interp(k_[-1], rs_, zr)))
+    for r_ in roads:                                                     # side roads start level with the road they leave
+        d_, i_ = cKDTree(r_['P']).query(P[0]); d2, i2 = cKDTree(r_['P']).query(P[-1])
+        if d_ < 14: zr = zr + (r_['z'][i_] - zr[0]) * np.exp(-rs_ / 35)
+        elif d2 < 14: zr = zr + (r_['z'][i2] - zr[-1]) * np.exp(-(rs_[-1] - rs_) / 35)
+    roads.append(dict(n=n_, P=P, z=zr, w=min(RD[n_]['w'], 11.5)))
+for r_ in roads[::-1]:
+    c, d, i = bandq(r_['P'], 34); hw_ = r_['w'] / 2 + 0.9; z_ = r_['z'][i]; ex = np.maximum(d - hw_, 0); dt_, it_ = tT.query(G[c]); rd_, ri_ = tRv.query(G[c]); cur = Af[c]
+    v = np.clip(cur, z_ - 0.07 - ex * 0.55, z_ - 0.07 + ex * 0.55); br_ = in_bridge(ts[it_])
+    keep = ((dt_ < 7.0) & ~br_) | (rd_ < rwidth[ri_] / 2 + 1.5) | ((dt_ < 16) & (np.abs(z_ - prof[it_]) > 3) & ~br_ & (ex > 3)); v = np.where(keep, cur, v); Af[c] = v; road_cells[c[ex <= 0]] = True
+spans = []                                                                # where a road crosses the river
+for r_ in roads:
+    dq, iq = tRv.query(r_['P']); w_ = dq < rwidth[iq] / 2 + 2.0; l_, k_ = nd.label(w_)
+    for q_ in range(1, k_ + 1):
+        ix = np.where(l_ == q_)[0]
+        if dq[ix].min() < 2.6: spans.append(dict(road=r_['n'], s0=float(ix[0] * 4), s1=float(ix[-1] * 4), water=float(wl[iq[ix[0]]]))); print('road over river', r_['n'], ix[0] * 4, ix[-1] * 4)
+# bowling greens: level lawns
+GREENS = [dict(name='Juniper Green', p=(4226, 4019), a=-19.5, size=36, ft=427), dict(name='Currie', p=(2434.5, 5164.5), a=7, size=36, ft=None), dict(name='Slateford', p=(5515, 2658), a=-38, size=35, ft=None)]
+for g_ in GREENS:
+    q = mos2w([g_['p']])[0]; d = np.hypot(*(G - q).T); c = np.where(d < 60)[0]; z_ = g_['ft'] * 0.3048 if g_['ft'] else float(np.median(Af[c][d[c] < 18])); a_ = math.radians(g_['a']); rel = G[c] - q
+    e_ = np.maximum(np.abs(rel[:, 0] * math.cos(a_) + rel[:, 1] * math.sin(a_)), np.abs(-rel[:, 0] * math.sin(a_) + rel[:, 1] * math.cos(a_))) - g_['size'] / 2 - 2; ex = np.maximum(e_, 0)
+    Af[c] = np.where(road_cells[c], Af[c], np.clip(Af[c], z_ - ex * 0.5, z_ + ex * 0.5)); g_.update(x=float(q[0]), z=float(q[1]), y=float(z_)); print('green', g_['name'], round(z_ / .3048), 'ft')
 c, d, i = bandq(T, 14); s = ts[i]; ok = ~in_bridge(s) & ~inT(s)       # keep the formation clear under the aqueduct
 Af[c] = np.where(ok, np.minimum(Af[c], prof[i] - 0.40 + np.maximum(d - 3.4, 0) * SL), Af[c])
 A2 = Af.reshape(H2, W2)
@@ -332,12 +377,16 @@ np.save('A_final.npy', A); np.save('A2.npy', A2.astype(np.float32))
 np.savez('stage2.npz', Y=Y, yz=yz, MW=MW, mwz=mwz, T=T, ts=ts, prof=prof, R=R, wl=wl, rwidth=rwidth, C=C, CL=CL, aq=aq)
 LANARK_X = sm(5139, 2962)
 u = lambda p, q: ((M(*q) - M(*p)) / np.linalg.norm(M(*q) - M(*p))).tolist()
+def deck(nm, s_): r_ = next(q for q in roads if q['n'] == nm); return float(r_['z'][int(near_s(r_['P'], T[int(s_ / 2)]))])
+def rdir(nm, s_):
+    r_ = next(q for q in roads if q['n'] == nm); k = int(near_s(r_['P'], T[int(s_ / 2)])); v = r_['P'][min(k + 2, len(r_['P']) - 1)] - r_['P'][max(k - 2, 0)]; return (v / np.hypot(*v)).tolist()
 rb = [dict(s=sLB, dir=u((1430, 5525), (1500, 5498)), w=9, name='Lanark Road, Balerno'), dict(s=LANARK_X, dir=u((5060, 3040), (5213, 2905)), w=10, name='Lanark Road, Redhall'),
       dict(s=sm(4964, 3979), dir=u((4950, 3968), (4990, 3985)), w=7, name='Bridge Road, Colinton'),
       dict(s=sm(6387, 1818), dir=u((6370, 1800), (6400, 1832)), w=8, name='Shandon Place'), dict(s=sm(6515, 1645), dir=u((6500, 1640), (6545, 1690)), w=12, name='Harrison Road'),
       dict(s=sm(6795, 1276), dir=u((6740, 1290), (6850, 1285)), w=12, name='Dundee Street'), dict(s=sm(7225, 880), dir=u((7205, 850), (7235, 925)), w=11, name='Grove Street'),
       dict(s=sm(7299, 797), dir=u((7265, 780), (7340, 805)), w=22, name='Morrison Street')]
+for b_, nm in zip(rb[:3], ('lanark', 'lanark', 'gillespie')): b_.update(road=nm, deck=deck(nm, b_['s']), dir=rdir(nm, b_['s'])); print('over', b_['name'], 'clear', round(b_['deck'] - float(prof[int(b_['s'] / 2)]), 2), 'm')
 sid = [[[round(float(a_), 1), round(float(b_), 1)] for a_, b_ in resample(smooth(catmull(mos2w(p), 12), 5), 6)[0]] for p in TR.SIDINGS]
 others = [[[round(float(p[0]), 1), round(float(z_), 2), round(float(p[1]), 1)] for p, z_ in zip(o, oz)] for o, oz in OT]
-json.dump(dict(weirs=weirs, road_bridges=rb, sidings=sid, others=others, stations=stations, bridges=bridges, TUN=TUN, CANAL_X=CANAL_X, S_JUNC=S_JUNC, L=L, MPP=MPP, W=W, H=H), open('stage2.json', 'w'))
+json.dump(dict(weirs=weirs, road_bridges=rb, sidings=sid, others=others, stations=stations, bridges=bridges, greens=GREENS, spans=spans, roads=[dict(n=r_['n'], w=r_['w'], p=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(r_['P'], r_['z'])]) for r_ in roads], TUN=TUN, CANAL_X=CANAL_X, S_JUNC=S_JUNC, L=L, MPP=MPP, W=W, H=H), open('stage2.json', 'w'))
 print('done')
