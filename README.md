@@ -19,7 +19,8 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
   tunnel as in a later photograph (the tunnel's stone front is a typical design, not a copy);
   Currie's passing loop and footbridge. Princes Street Station's tracks, seven platforms and cab road follow the 1901 plan in the
   *Railway Magazine* laid over the map, its roof a 1908 photograph, and the Caledonian Hotel front photographs of 1901 and today
-  (sculpture simplified). Trams there were hauled by cable, so there are no overhead wires.
+  (sculpture simplified). The three arches are the station's own front of 1890-93, with the hotel built on top; the plan runs the
+  cab road in by the left-hand one. Trams there were hauled by cable, so there are no overhead wires.
 - **From village history.** The bowling greens and manse, St Margaret's (1896, placed from its later site and an Edwardian
   postcard; its plan is a guess), Kinleith's 280 ft chimney and the sixteen houses of
   old Woodhall Terrace (their plots are from modern mapping; the date of each house, and the design of the fronts and roofs,
@@ -39,7 +40,7 @@ The film is code: a three.js scene generated from the maps, with no hand-built 3
 3. **Build the scene.** Outlines become walls, pitched roofs and chimneys. The engine and buildings with a known look are
    modelled in code from photographs, a postcard and written local history.
 4. **Render.** 11,190 frames at 3840x2160, each averaged from eight exposures (89,520 renders). The film is split at camera
-   cuts into four parts, rendered one after another on the GPU of an M4 Pro MacBook Pro in about 55 minutes, then joined
+   cuts into five parts, rendered one after another on the GPU of an M4 Pro MacBook Pro in about 55 minutes, then joined
    without re-encoding. The sound is synthesised in code too.
 
 | In the scene | |
