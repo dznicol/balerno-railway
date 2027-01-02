@@ -153,16 +153,19 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   const LR = [1440, 5516, 2, 'Lanark Road', ''];
   // a flight through several points, given along the line: [distance, metres to the platform side, height above the rails]
   const fly = (pos, tgt) => { const c = (l) => new THREE.CatmullRomCurve3(l.map(([ss, off, h]) => V(P(ss, off), h)), false, 'centripetal'), A = c(pos), B = c(tgt); return (v) => { const u = Math.min(1, Math.max(0, v)), k = u * u * (3 - 2 * u) * 0.5 + u * 0.5; return [A.getPoint(k), B.getPoint(k)]; }; };
+  // the same over map positions, at an even speed
+  const along = (pos, tgt) => { const c = (l) => new THREE.CatmullRomCurve3(l.map(p => X(...p)), false, 'centripetal'), A = c(pos), B = c(tgt); return (v) => { const u = Math.min(1, Math.max(0, v)), k = u * u * (3 - 2 * u) * 0.45 + u * 0.55; return [A.getPointAt(k), B.getPointAt(k)]; }; };
   const shots = [
-    { sim: -62, d: 14, name: 'Balerno', fn: go_([1218, 5812, 62], [1258, 5862, 24], [1300, 5925, 2], [1322, 5940, 2]), tags: [[1374, 6117, 40, 'Balerno Bank Mill', 'paper'], [1287, 5880, 16, 'School', 'built 1877'], [1240, 5902, 12, 'Balerno Church', 'built 1884']], tagAt: 7.8,
+    { sim: -90, d: 14, name: 'Balerno', fn: go_([1218, 5812, 62], [1258, 5862, 24], [1300, 5925, 2], [1322, 5940, 2]), tags: [[1374, 6117, 40, 'Balerno Bank Mill', 'paper'], [1287, 5880, 16, 'School', 'built 1877'], [1240, 5902, 12, 'Balerno Church', 'built 1884']], tagAt: 7.8,
       cap: ['Summer 1905', 'Balerno', 'Paper mills made the village. Its shops, inns and houses followed the curve of Main Street up the hill.'] },
-    { sim: -47, d: 8, fn: go_([1313, 5916.5, 4.6], [1324.5, 5931.5, 3.4], [1329, 5941, 3.6], [1334.5, 5953, 4.2]), tags: [],
-      cap: ['Balerno', 'Main Street', 'The houses stood right on the pavement. Many still do, and their heights here are measured.'] },
-    { sim: -38, d: 10, fn: go_([1464, 5893, 15], [1448, 5880, 4.6], [1430, 5864, 3], [1427, 5864, 4.5]), tags: [[1439, 5882, 7, 'Doocot', '915 nest boxes']],
+    { sim: -72, d: 4.5, fn: go_([1313, 5916.5, 4.8], [1321, 5927, 3.8], [1329, 5941, 3.6], [1332.5, 5949, 4.2]), tags: [[1331, 5946, 8.5, 'Main Street', '']], tagAt: 0.4 },
+    { sim: -60, d: 10, fn: go_([1464, 5893, 15], [1448, 5880, 4.6], [1430, 5864, 3], [1427, 5864, 4.5]), tags: [[1439, 5882, 7, 'Doocot', '915 nest boxes']],
       cap: ['Balerno', 'Malleny House', 'An early 18th-century house with a bow-ended wing of about 1820. Of the twelve great yews beside it, four are left.'] },
-    { sim: -27, d: 8, fn: go_([1028, 5988, 13], [1016, 5998.5, 4.2], [1001, 6011, 3], [1000.5, 6011.5, 3.8]), tags: [],
+    { sim: -45, d: 8, fn: go_([1028, 5988, 13], [1016, 5998.5, 4.2], [1001, 6011, 3], [1000.5, 6011.5, 3.8]), tags: [],
       cap: ['Balerno', 'Balerno Lodge', 'A sandstone villa on Johnsburn Road, its wooded grounds running down to the Water of Leith.'] },
-    { sim: -12, d: 16, fn: fly([[715, -34, 36], [775, -10, 24], [832, 2.5, 12.5], [866, 3.5, 7.5], [889, 4.6, 4.3]], [[850, 4, 2], [872, 4, 2], [896, 1.5, 2], [914, 0.5, 2.6]]), tags: [],
+    { sim: -30, d: 15.5, fn: along([[1276, 5903, 24], [1260, 5877, 21], [1267, 5815, 19], [1283, 5748, 18], [1307, 5672, 19], [1337, 5602, 20], [1364, 5545, 17], [1388, 5515, 13]], [[1262, 5860, 4], [1268, 5808, 3], [1283, 5748, 2], [1307, 5675, 2], [1342, 5590, 3], [1392, 5524, 3], [1425, 5496, 2], [1434, 5493, 1]]), tags: [[1279, 5761, 4, 'Balerno Bridge', 'over the Water of Leith'], [1424, 5488, 8, 'Balerno Station', '']],
+      cap: ['Balerno', 'Down to the station', 'Passengers walked or drove down Bridge Road, over the river and past the goods yard to Lanark Road.'] },
+    { sim: -9, d: 13, fn: fly([[715, -34, 36], [775, -10, 24], [832, 2.5, 12.5], [866, 3.5, 7.5], [889, 4.6, 4.3]], [[850, 4, 2], [872, 4, 2], [896, 1.5, 2], [914, 0.5, 2.6]]), tags: [],
       cap: ['Balerno', 'The station', 'The Edinburgh train waits at the platform. The branch opened in 1874 to serve the mills along the Water of Leith, and passengers soon followed.'] },
     { sim: 4, d: 21, fn: go_([1318, 5610, 62], [1392, 5566, 17], [1408, 5462, 4], [1480, 5508, 2]), tags: [[1424, 5488, 9, 'Balerno Station', ''], [1390, 5433, 12, 'To Ravelrig', 'goods trains ran on to the main line'], [1560, 5513, 3, 'Lanark Road', '']], tagAt: 1.2,
       cap: ['Balerno', 'Under way', 'Lanark Road climbs over the line at the end of the platform, with the goods yard on the far side.'] },
