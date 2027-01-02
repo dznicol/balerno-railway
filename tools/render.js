@@ -51,4 +51,4 @@ const run = (a) => new Promise((ok, no) => spawn('ffmpeg', ['-y', '-loglevel', '
   await browser.close(); server.close();
   if (!has('audio-only') && !has('no-audio')) { await run(['-i', V, '-ss', String(from), '-t', String(to - from), '-i', A, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', OUT]); fs.unlinkSync(V); fs.unlinkSync(A); console.log('wrote', OUT); }
   else console.log('wrote', has('audio-only') ? A : V);
-})().catch(e => { console.error('FAILED', e); process.exit(1); });
+})().catch(e => { console.error('render error:', e); process.exit(1); });
