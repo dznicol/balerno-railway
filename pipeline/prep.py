@@ -126,8 +126,11 @@ nor = np.stack([-tan[:, 1], tan[:, 0]], 1)  # left-hand normal (x,z): rotate
 A_orig = A.copy()
 key = [(sm(*p), f * FT) for p, f in TR.LEVELS]
 key = [(0.0, key[0][1] - key[0][0] / 71)] + key          # 1 in 71 down to Ravelrig (documented gradient)
+# Redhall to Slateford: the old bank (now a path) and the main line both survive, so their levels come from the LiDAR survey, in metres
+SURV = [(sm(*p), v) for p, v in TR.SURVEYED]; key = sorted([k for k in key if not SURV[0][0] - 60 < k[0] < SURV[-1][0] + 60] + SURV)
 prof = np.interp(ts, [k for k, _ in key], [v for _, v in key])
-prof = nd.gaussian_filter1d(prof, 45, mode='nearest')
+fine = np.clip((ts - SURV[0][0]) / 200, 0, 1) * np.clip((SURV[-1][0] - ts) / 200, 0, 1)
+prof = nd.gaussian_filter1d(prof, 45, mode='nearest') * (1 - fine) + nd.gaussian_filter1d(prof, 9, mode='nearest') * fine
 print('steepest 1 in', round(1 / np.abs(np.gradient(prof, 2)).max()), 'levels', [(round(k), round(v, 1)) for k, v in key])
 sS = sm(5700, 2436); sM = sm(6456, 1728); sD = sm(6790, 1281); sLB = sm(1463, 5511)
 # the river must run under the line: hold the water below rail level near it, then step it down at the weirs
@@ -212,7 +215,19 @@ for bb in bridges:
     else: mb.append(bb)
 bridges = mb
 _kg = ts[cKDTree(T).query(mos2w([(2740.5, 4966.0)])[0])[1]]; bridges.append(dict(s0=float(_kg - 8), s1=float(_kg + 8), h=3.5, road='Kirkgate')); bridges.sort(key=lambda b: b['s0'])
+# iron bridges on the skew that carry the branch over Lanark Road and the Union Canal at Redhall; `n` is square to the road or water below
+for q_ in TR.UNDER:
+    a_, b_ = mos2w(q_['along']); v_ = (b_ - a_) / np.hypot(*(b_ - a_)); n_ = np.array([-v_[1], v_[0]]); c_ = M(*q_['at']); u_ = (T - c_) @ n_; k_ = np.where((np.abs(u_) < q_['half']) & (np.hypot(*(T - c_).T) < 60))[0]
+    bridges.append(dict(s0=float(ts[k_[0]]), s1=float(ts[k_[-1]]), h=5.0, type='skew', name=q_['name'], c=[round(float(v), 2) for v in c_], n=[round(float(v), 5) for v in n_], half=q_['half']))
+bridges.sort(key=lambda b: b['s0'])
+def opening(P, pad=0.0, reach=45):                                         # ground inside one of those openings, and ground near one
+    o_, r_ = np.zeros(len(P), bool), np.zeros(len(P), bool)
+    for b in bridges:
+        if b.get('type') != 'skew': continue
+        d_ = P - np.array(b['c']); near_ = np.hypot(*d_.T) < reach; r_ |= near_; o_ |= near_ & (np.abs(d_ @ np.array(b['n'])) < b['half'] + pad)
+    return o_, r_
 for bb in bridges:
+    if bb.get('type') == 'skew': continue
     bb['type'] = 'viaduct' if (bb['s1'] - bb['s0'] > 60) else ('girder' if bb['h'] < 5 else 'arch')
 print('bridges', [(round(bb['s0']), round(bb['s1'] - bb['s0']), bb['h'], bb['type']) for bb in bridges])
 
@@ -229,18 +244,14 @@ print('canal x dist', dd[kx])
 CANAL_X = None
 if dd[kx] < 8:
     CANAL_X = float(ts[ii[kx]])
-    # the Union Canal crosses OVER the branch on a small aqueduct: put the line in cutting beneath it
-    target = CL - 7.0
-    k0 = ii[kx]
-    print('prof at canal crossing', prof[k0], 'target', target)
-    dlt = 0 * (prof[k0] - target)
+    k0 = ii[kx]; print('rail over the canal by', round(float(prof[k0] - CL), 2), 'm'); dlt = 0
     if dlt > 0:
         taper = np.clip(1 - np.abs(ts - CANAL_X - 0) / (dlt * 70 + 30), 0, 1)
         taper = np.clip(taper * 1.6, 0, 1)
         prof = prof - dlt * taper
         prof = nd.gaussian_filter1d(prof, 6)
     print('prof now', prof[k0])
-print('canal crosses branch at', CANAL_X, 'level', CL)
+print('branch crosses the canal at', CANAL_X, 'level', CL)
 # main line west towards Kingsknowe (static double track)
 MW = catmull([T[int(S_JUNC / 2)]] + list(mos2w(MWm)[1:]), 20)
 MW, mws = resample(MW, 2); MW = smooth(MW, 6); MW, mws = resample(MW, 2)
@@ -261,7 +272,6 @@ for it in range(30):
     C = smooth(C, 2)
 dRc, _ = rtree.query(C)
 aq = dRc < 45
-if CANAL_X is not None: aq |= np.abs(np.arange(len(C)) - kx) < 3.1
 print('canal level', CL, 'aqueduct pts', aq.sum())
 
 # ======================= carve (at twice the terrain resolution, 2.7 m cells) =======================
@@ -314,7 +324,7 @@ for st in stations:
     elif st['kind'] == 'main': wside = 11.0
     else: wside = 12.0
     hw = np.where(k, np.maximum(hw, wside), hw)
-grade(c, d, prof[i] - 0.40, hw, keep=inT(s), nofill=in_bridge(s))
+op_, by_ = opening(G[c]); grade(c, d, prof[i] - 0.40, hw, keep=inT(s), nofill=(in_bridge(s) & ~by_) | op_)
 c, d, i = bandq(Y, 60); grade(c, d, yz[i] - 0.22, np.where(ys_[i] > 45, 15.0, 3.5))
 # river channel
 c, rd, rii = bandq(R, 34); ww = rwidth[rii] / 2; lvl = wl[rii]; cur = Af[c]
@@ -325,10 +335,11 @@ Af[c] = cur
 # soften the banks so the 2.7 m grid does not show as steps
 b_ = nd.gaussian_filter(Af.reshape(H2, W2), 1.5).ravel(); c, rd, rii = bandq(R, 40); ww = rwidth[rii] / 2; tt = cKDTree(T).query(G[c], workers=-1)[0]
 k = np.clip((rd - ww + 1) / 2, 0, 1) * np.clip((ww + 24 - rd) / 8, 0, 1) * np.clip((tt - 8) / 5, 0, 1); Af[c] = Af[c] * (1 - k) + b_[c] * k
+tT0 = cKDTree(T)
 # canal: embanked or cut at one level; on the aqueducts the ground is left alone
 c, cd, cii = bandq(C, 40); cur = Af[c]; aqm = aq[cii]; ex = np.maximum(cd - 9.5, 0)
 v = np.clip(cur, CL + 0.6 - ex * 0.6, CL + 0.6 + ex * 0.6); v = np.where(cd < 6.3, np.minimum(v, CL - 1.3), v)
-Af[c] = np.where(aqm & (v > cur), cur, v)
+op_, by_ = opening(G[c]); Af[c] = np.where((aqm & (v > cur)) | (by_ & ~op_ & (tT0.query(G[c])[0] < 16)), cur, v)
 # ---- roads: graded to the heights printed on them, over and under the railway
 RD = json.load(open('nls/roads.json'))
 FTS = dict(
@@ -370,8 +381,8 @@ for r_ in roads:
     if r_['n'] != 'lanark': meet(r_, 0); meet(r_, 1)
 for r_ in roads[::-1]:
     c, d, i = bandq(r_['P'], 34); hw_ = r_['w'] / 2 + 0.9; z_ = r_['z'][i]; ex = np.maximum(d - hw_, 0); dt_, it_ = tT.query(G[c]); rd_, ri_ = tRv.query(G[c]); cur = Af[c]
-    v = np.clip(cur, z_ - 0.07 - ex * 0.55, z_ - 0.07 + ex * 0.55); br_ = in_bridge(ts[it_])
-    keep = ((dt_ < 7.0) & ~br_) | (rd_ < rwidth[ri_] / 2 + 1.5) | ((dt_ < 16) & (np.abs(z_ - prof[it_]) > 3) & ~br_ & (ex > 3)); v = np.where(keep, cur, v); Af[c] = v; road_cells[c[ex <= 0]] = True
+    v = np.clip(cur, z_ - 0.07 - ex * 0.55, z_ - 0.07 + ex * 0.55); op_, by_ = opening(G[c]); br_ = (in_bridge(ts[it_]) & ~by_) | op_
+    keep = (by_ & ~op_ & (dt_ < 16)) | ((dt_ < 7.0) & ~br_) | (rd_ < rwidth[ri_] / 2 + 1.5) | ((dt_ < 16) & (np.abs(z_ - prof[it_]) > 3) & ~br_ & (ex > 3)); v = np.where(keep, cur, v); Af[c] = v; road_cells[c[ex <= 0]] = True
 spans = []                                                                # where a road crosses the river
 for r_ in roads:
     dq, iq = tRv.query(r_['P']); w_ = dq < rwidth[iq] / 2 + 2.0; l_, k_ = nd.label(w_)
@@ -389,7 +400,7 @@ for g_ in GREENS:
     q = mos2w([g_['p']])[0]; d = np.hypot(*(G - q).T); c = np.where(d < 60)[0]; z_ = g_['ft'] * 0.3048 if g_['ft'] else float(np.median(Af[c][d[c] < 18])); a_ = math.radians(g_['a']); rel = G[c] - q
     e_ = np.maximum(np.abs(rel[:, 0] * math.cos(a_) + rel[:, 1] * math.sin(a_)), np.abs(-rel[:, 0] * math.sin(a_) + rel[:, 1] * math.cos(a_))) - g_['size'] / 2 - 2; ex = np.maximum(e_, 0)
     Af[c] = np.where(road_cells[c], Af[c], np.clip(Af[c], z_ - ex * 0.5, z_ + ex * 0.5)); g_.update(x=float(q[0]), z=float(q[1]), y=float(z_)); print('green', g_['name'], round(z_ / .3048), 'ft')
-c, d, i = bandq(T, 14); s = ts[i]; ok = ~in_bridge(s) & ~inT(s)       # keep the formation clear under the aqueduct
+c, d, i = bandq(T, 14); s = ts[i]; op_, by_ = opening(G[c]); ok = ~in_bridge(s) & ~inT(s) & ~op_       # keep the formation clear under the aqueduct
 Af[c] = np.where(ok, np.minimum(Af[c], prof[i] - 0.40 + np.maximum(d - 3.4, 0) * SL), Af[c])
 A2 = Af.reshape(H2, W2)
 # gentle natural roughness away from engineered ground
@@ -399,12 +410,11 @@ A2 = A2 + np.where(nd.binary_dilation(ch, iterations=2), 0, nz_)
 A = A2[::S2, ::S2]
 np.save('A_final.npy', A); np.save('A2.npy', A2.astype(np.float32))
 np.savez('stage2.npz', Y=Y, yz=yz, MW=MW, mwz=mwz, T=T, ts=ts, prof=prof, R=R, wl=wl, rwidth=rwidth, C=C, CL=CL, aq=aq)
-LANARK_X = sm(5139, 2962)
 u = lambda p, q: ((M(*q) - M(*p)) / np.linalg.norm(M(*q) - M(*p))).tolist()
 def deck(nm, s_): r_ = next(q for q in roads if q['n'] == nm); return float(r_['z'][int(near_s(r_['P'], T[int(s_ / 2)]))])
 def rdir(nm, s_):
     r_ = next(q for q in roads if q['n'] == nm); k = int(near_s(r_['P'], T[int(s_ / 2)])); v = r_['P'][min(k + 2, len(r_['P']) - 1)] - r_['P'][max(k - 2, 0)]; return (v / np.hypot(*v)).tolist()
-rb = [dict(s=sLB, dir=u((1430, 5525), (1500, 5498)), w=9, name='Lanark Road, Balerno'), dict(s=LANARK_X, dir=u((5060, 3040), (5213, 2905)), w=10, name='Lanark Road, Redhall'),
+rb = [dict(s=sLB, dir=u((1430, 5525), (1500, 5498)), w=9, name='Lanark Road, Balerno'),
       dict(s=sm(4964, 3979), dir=u((4950, 3968), (4990, 3985)), w=7, name='Bridge Road, Colinton'),
       dict(s=sm(6387, 1818), dir=u((6370, 1800), (6400, 1832)), w=8, name='Shandon Place'), dict(s=sm(6515, 1645), dir=u((6500, 1640), (6545, 1690)), w=12, name='Harrison Road'),
       dict(s=sm(6795, 1276), dir=u((6740, 1290), (6850, 1285)), w=12, name='Dundee Street'), dict(s=sm(7225, 880), dir=u((7205, 850), (7235, 925)), w=11, name='Grove Street'),
@@ -412,7 +422,7 @@ rb = [dict(s=sLB, dir=u((1430, 5525), (1500, 5498)), w=9, name='Lanark Road, Bal
 from streets import cross
 STREETS = cross(T, lambda x, y: mos2w(np.array([[x, y]], float))[0], 2.0)
 for q_ in STREETS: next(b_ for b_ in rb if b_['name'] == q_['name']).update(s=q_['s'], dir=q_['dir'], w=q_['w'])
-for b_, nm in zip(rb[:3], ('lanark', 'lanark', 'gillespie')): b_.update(road=nm, deck=deck(nm, b_['s']), dir=rdir(nm, b_['s'])); print('over', b_['name'], 'clear', round(b_['deck'] - float(prof[int(b_['s'] / 2)]), 2), 'm')
+for b_, nm in zip(rb[:2], ('lanark', 'gillespie')): b_.update(road=nm, deck=deck(nm, b_['s']), dir=rdir(nm, b_['s'])); print('over', b_['name'], 'clear', round(b_['deck'] - float(prof[int(b_['s'] / 2)]), 2), 'm')
 sid = [[[round(float(a_), 1), round(float(b_), 1)] for a_, b_ in resample(smooth(catmull(mos2w(p), 12), 5), 6)[0]] for p in TR.SIDINGS]
 # every siding starts on the line it leaves: a tangent lead-in on that line, then the traced points
 def leadin(at, off, pts, rev=0):

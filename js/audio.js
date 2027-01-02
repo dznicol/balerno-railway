@@ -1,4 +1,4 @@
-// Synthesised sound: exhaust beats, rail joints, the Caley hooter whistle, wind
+// Synthesised sound: exhaust beats, the Caley hooter whistle, wind
 export class Sound {
   constructor() { this.ctx = null; this.on = true; this.tAt = null; }
   now() { return this.tAt ?? this.ctx.currentTime; }
@@ -44,17 +44,6 @@ export class Sound {
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 380 + bright * 500; f.Q.value = 0.7;
     const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * (tunnel ? 1.6 : 1), t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.16 + (1 - bright) * 0.2);
     s.connect(f).connect(g).connect(this.master); s.start(t, Math.random()); s.stop(t + 0.5);
-  }
-  click(vol) {
-    if (this.log) { if (this.on && vol >= 0.01) this.log.push([this.tAt, 'click', vol]); return; }
-    if (!this.ctx || !this.on || vol < 0.01) return;
-    const c = this.ctx, t = this.now();
-    for (const dt of [0, 0.09]) {
-      const s = c.createBufferSource(); s.buffer = this.noise;
-      const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1400;
-      const g = c.createGain(); g.gain.setValueAtTime(vol * 0.5, t + dt); g.gain.exponentialRampToValueAtTime(0.0005, t + dt + 0.05);
-      s.connect(f).connect(g).connect(this.master); s.start(t + dt, Math.random()); s.stop(t + dt + 0.08);
-    }
   }
   whistle(dur = 1.6, vol = 0.25) {
     if (this.log) { if (this.on) this.log.push([this.tAt, 'whistle', dur, vol]); return; }

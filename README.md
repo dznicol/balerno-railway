@@ -2,7 +2,7 @@
 
 A 3D fly-over film of the Caledonian Railway's Balerno branch as it might have looked around 1905. It follows a
 tank engine and short carriages from Balerno station and goods yard down the Water of Leith through Currie,
-Juniper Green and Colinton, through Colinton tunnel and the Dell, under Lanark Road and the Union Canal at
+Juniper Green and Colinton, through Colinton tunnel and the Dell, over Lanark Road and the Union Canal at
 Redhall, over the Slateford viaduct and into Princes Street station, where the Caledonian Hotel stands today.
 
 It runs in the browser (three.js), with chapters, four views (the film, the footplate, following the train, and flying anywhere) and synthesised sound.
@@ -13,6 +13,8 @@ It runs in the browser (three.js), with chapters, four views (the film, the foot
   (snapped to the printed rails), stations, the 150-yard tunnel, bridges, sidings and yards, the Water of Leith and its
   weirs, the Union Canal, 2,112 building outlines near the line, field boundaries, roads, woods and trees. The rail
   level comes from the spot heights and benchmarks printed beside the line, and modern elevation data is corrected to them.
+  From Kates Mill to Slateford, where the old bank and the main line survive, it comes from the LiDAR survey. The branch crosses
+  Lanark Road and the Union Canal on iron bridges, as the map and local histories show; their exact design is a guess.
 - **From written history and photographs.** The engine is a McIntosh 104 class 'Balerno tank' (1899, 4 ft 6 in wheels), its
   details taken from photographs of the preserved sister type No. 419; six four-wheeled carriages; the timber station at Currie;
   Juniper Green station from an Edwardian postcard, and Colinton's in the same style, with its platform running on almost to the
@@ -25,7 +27,7 @@ It runs in the browser (three.js), with chapters, four views (the film, the foot
   postcard; its plan is a guess), Kinleith's 280 ft chimney and the sixteen houses of
   old Woodhall Terrace (their plots are from modern mapping; the date of each house, and the design of the fronts and roofs,
   are guesswork).
-- **Village houses.** 428 houses, mills and outbuildings in Balerno, Currie, Juniper Green, Colinton and Slateford drawn by eye
+- **Village houses.** 430 houses, mills and outbuildings in Balerno, Currie, Juniper Green, Colinton and Slateford drawn by eye
   from the map. For about 195 that still stand, the eaves and ridge come from the 2020-21 LiDAR survey. The rest, which include
   most of old Balerno station and Slateford, are one or two storeys from records and photographs, and the mills are estimates.
   The East Currie cottages follow a postcard of about 1900, the smithy row a photograph of 1902, Slateford's terraces a postcard

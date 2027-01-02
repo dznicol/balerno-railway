@@ -356,7 +356,7 @@ export function buildRailway(scene, D, path, renderer, bld) {
     }
   });
   // junction signals and box
-  signal(J - 180, -2.6); signal(J - 120, 6.3, -1); sigBox(J - 40, -9);
+  signal(J - 206, -2.6); signal(J - 120, 6.3, -1); sigBox(J - 40, -9);
 
   // Balerno goods shed & coal drops
   { // goods shed straddling the shed road, yard crane, coal bays
@@ -499,6 +499,29 @@ export function buildRailway(scene, D, path, renderer, bld) {
     return new THREE.Vector3(x, y + h, z);
   });
 
+  // ---- iron bridges on the skew over Lanark Road and the Union Canal: riveted plate girders on stone abutments that stand
+  // square to what runs below, with walls stepping down to hold the bank back on both sides
+  const opens = D.bridges.filter(b => b.type === 'skew'), inOpening = (x, z, pad = 0) => opens.some(b => Math.hypot(x - b.c[0], z - b.c[1]) < 40 && Math.abs((x - b.c[0]) * b.n[0] + (z - b.c[1]) * b.n[1]) < b.half + pad);
+  const skewBridge = (b) => {
+    const [nx, nz] = b.n, [cx, cz] = b.c, ax = -nz, az = nx, sm = (b.s0 + b.s1) / 2, q = {}, lim = (lat, side) => { let best = sm, bd = 1e9; for (let s = sm - 26; s <= sm + 26; s += 0.25) { path.at(s, lat, q); const d = Math.abs((q.x - cx) * nx + (q.z - cz) * nz - side * b.half); if (d < bd) { bd = d; best = s; } } return best; };
+    path.at(sm, 0, o); const fwd = o.tx * nx + o.tz * nz > 0 ? 1 : -1;
+    for (const c of [-2.55, 2.55]) {                  // main girders with their flanges and stiffeners
+      const a = lim(c, -fwd) - 1.1, e = lim(c, fwd) + 1.1;
+      add(sweep(path, a, e, 1, [[c - 0.04, -0.95], [c - 0.04, 0.75], [c + 0.04, 0.75], [c + 0.04, -0.95]]), oxideM);
+      for (const y of [-0.98, 0.72]) add(sweep(path, a, e, 1, [[c - 0.24, y], [c - 0.24, y + 0.07], [c + 0.24, y + 0.07], [c + 0.24, y], [c - 0.24, y]]), oxideM);
+      const G = []; for (let s = a + 0.2; s < e; s += 1.25) { path.at(s, c, q); G.push(new THREE.BoxGeometry(0.4, 1.66, 0.09).rotateY(Math.atan2(q.tx, q.tz)).translate(q.x, q.y - 0.1, q.z)); } add(mergeGeometries(G), oxideM);
+    }
+    { const a = Math.min(lim(-2.5, -fwd), lim(2.5, -fwd)), e = Math.max(lim(-2.5, fwd), lim(2.5, fwd)); add(sweep(path, a, e, 1, [[-2.5, -0.62], [-2.5, -0.42], [2.5, -0.42], [2.5, -0.62], [-2.5, -0.62]]), oxideM); const G = []; for (let s = a + 0.6; s < e; s += 1.6) { path.at(s, 0, q); G.push(new THREE.BoxGeometry(5, 0.34, 0.16).rotateY(Math.atan2(q.tx, q.tz)).translate(q.x, q.y - 0.78, q.z)); } add(mergeGeometries(G), oxideM); }
+    for (const side of [-1, 1]) {                     // u runs along the face, measured from where the rails cross it
+      path.at(lim(0, side), 0, q); const top = q.y, x0 = q.x, z0 = q.z, hw = 3.6 / Math.abs(q.tx * nx + q.tz * nz), at = (u, d) => [x0 + ax * u + nx * side * d, z0 + az * u + nz * side * d];
+      const wall = (d0, d1, lift, mat, cap) => { const P = [], ix = []; let n = 0; const ground = (u) => { const [x, z] = at(u, -0.6); return Math.min(getH(x, z), top - 1); }, line = (u) => { const k = Math.abs(u) - hw; return k <= 0 ? top - 1.02 : Math.min(top + 0.25, top + 0.25 - (k - 0.4) * 0.62); }, end = (d) => { let u = d * hw; while (Math.abs(u) < hw + 13 && line(u) > ground(u) + 0.5) u += d * 0.5; return u; }, u0 = end(-1), u1 = end(1); for (let u = u0; u <= u1 + 0.01; u += 0.5) { const g = ground(u), y = line(u) + lift, lo = cap ? y - 0.22 : g - 2.5; for (const [d, h] of [[d0, lo], [d0, y], [d1, y], [d1, lo]]) { const [x, z] = at(u, d); P.push(x, h, z); } if (n) for (let m = 0; m < 4; m++) { const a = (n - 1) * 4 + m, b2 = (n - 1) * 4 + (m + 1) % 4; ix.push(a, b2, a + 4, b2, b2 + 4, a + 4); } n++; } ix.push(0, 1, 2, 0, 2, 3, n * 4 - 4, n * 4 - 2, n * 4 - 3, n * 4 - 4, n * 4 - 1, n * 4 - 2);
+        let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(ix); g = g.toNonIndexed(); g.computeVertexNormals(); add(g, mat); };
+      wall(0, 1.5, 0, skewM, false); wall(-0.14, 1.6, 0.22, capM, true);
+    }
+  };
+  const skewM = surfaceMat('rubble', [146, 132, 108], 2.2, { side: THREE.DoubleSide, soot: 0.6 }), capM = surfaceMat('ashlar', [168, 154, 128], 2.6, { side: THREE.DoubleSide, soot: 0.5 });
+  out.inOpening = inOpening;
+
   // ---- bridges
   const deckW = (s) => s > J - 60 ? [-2.9, 6.55] : [-2.9, 2.9];
   D.bridges.forEach(b => {
@@ -507,6 +530,7 @@ export function buildRailway(scene, D, path, renderer, bld) {
     // lowest ground under the bridge
     let low = 1e9; for (let s = s0; s <= s1; s += 2) { path.at(s, 0, o); low = Math.min(low, getH(o.x, o.z)); }
     path.at((s0 + s1) / 2, 0, o); const railY = o.y;
+    if (b.type === 'skew') { skewBridge(b); return; }
     if (b.type === 'girder') {
       // deck + plate girders + stone abutments + piers
       add(sweep(path, s0, s1, 2, [[wl, -1.4], [wl, -0.2], [wr, -0.2], [wr, -1.4]]), oxideM);
@@ -543,17 +567,7 @@ export function buildRailway(scene, D, path, renderer, bld) {
     out.aqueduct = cpath.at(sc, 0, {});
   }
 
-  // the Union Canal crosses over the branch on a small single-arch aqueduct
-  if (D.canal_cross) {
-    const C = D.canal; path.at(D.canal_cross, 0, o); const tY = o.y, tx = o.x, tz = o.z;
-    let best = 0, bd = 1e18; C.forEach((c, i) => { const d = (c[0] - tx) ** 2 + (c[1] - tz) ** 2; if (d < bd) { bd = d; best = i; } });
-    const cpath = new Path(C.map(c => [c[0], D.canal_level, c[1]]), 8);
-    const sc = best * 8;
-    arches(cpath, sc - 10, sc + 10, -6.6, 6.6, tY - 1.2, 18, stoneM, scene, -0.3);
-    for (const c of [-6.1, 6.1]) add(sweep(cpath, sc - 16, sc + 16, 3, [[c - 0.35, -0.3], [c - 0.35, 1.2], [c + 0.35, 1.2], [c + 0.35, -0.3]]), stoneM);
-  }
-
-  // road overbridges (Lanark Road crosses the branch at Redhall)
+  // road overbridges
   (D.road_bridges || []).forEach(rb => {
     if (rb.road) return;                              // carried on the modelled roads, below
     path.at(rb.s, 0, o); const tY = o.y, cx = o.x, cz = o.z;
@@ -621,7 +635,8 @@ export function buildRailway(scene, D, path, renderer, bld) {
   // ---- telegraph poles & wires
   const poles = [], wires = [];
   let lastTop = null;
-  for (let s = 20; s < L - 1120; s += 52) {
+  for (let s0 = 20; s0 < L - 1120; s0 += 52) {
+    let s = s0; while (path.at(s, -4.6, o) && inOpening(o.x, o.z, 2)) s += 2;      // none standing in the road or the canal
     if (inTunnel(s) || inTunnel(s + 30) || inTunnel(s - 30)) { lastTop = null; continue; }
     const lat = s > J - 60 ? -6.4 : -4.6;
     path.at(s, lat, o);
