@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { patchShaders, makeSky, Sunlight, Film, SUN, SUN0, skyTurn, ATMO } from './film.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Tourer } from './roads.js';
 import { initHeights, getH, carveMouths, Terrain, makeWater, Trees, makeBuildings, readBin, SURF, makeHills } from './world.js';
 import { Path, buildRailway } from './rail.js';
 import { buildTank, buildCoach, buildWagon, buildExpress, buildTender, parkWagons, Train, Smoke } from './trains.js';
@@ -161,7 +162,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
       cap: ['Currie', 'Station, school and inn', 'The railway kept to the south bank of the river, with the village above it on the other side.'] },
     { m: [2694, 4988], d: 16, fn: go_([2708, 4912, 24], [2734, 4942, 62], [2748, 4998, 3], [2822, 5230, 20]), tags: [[2763, 5021, 15, 'Currie Kirk', ''], [2739, 4949, 3, 'Currie Bridge', ''], [2852, 5210, 5, 'Kirk Brae', ''], [3235, 8271, 1500, 'The Pentland Hills', '']],
       cap: ['Currie', 'The road to the kirk', 'From Lanark Road down to the old bridge, under the railway, round the kirk and up Kirk Brae to the hills.'] },
-    { m: [2900, 4905], d: 8, fn: go_([2768, 4898.6, 4.4], [2778, 4896.6, 3.2], [2816, 4886, 2.4]), tags: [],
+    { m: [2900, 4905], d: 8, clear: [[2796, 4900, 14], [2822, 4880, 18], [2850, 4872, 22], [2885, 4860, 24], [2925, 4848, 24], [2975, 4838, 24]], fn: go_([2768, 4898.6, 4.4], [2778, 4896.6, 3.2], [2816, 4886, 2.4]), tags: [],
       cap: ['Currie', 'East Currie cottages', 'Rebuilt from a postcard of about 1900: low cottages with wooden porches, a whitewashed row opposite, and Kinleith’s chimney beyond.'] },
     { m: [3060, 4856], d: 13, name: 'Kinleith', fn: go_([3020, 4900, 58], [3076, 4868, 36], [3215, 4792, 26]), tags: [[3222, 4800, 86, 'Kinleith Paper Mill', 'its 280 ft chimney was built in 1878']],
       cap: ['The biggest mill on the river', 'Kinleith', 'Paper was made here from 1792, and the branch ran right past the doors.'] },
@@ -207,6 +208,8 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   // rough grass and nettles along the lineside
   for (let ss = 10; ss < J; ss += 0.055) { const v = Math.sin(ss * 127.1) * 43758.5, h = v - Math.floor(v), v2 = Math.sin(ss * 311.7) * 24634.6, g = v2 - Math.floor(v2), off = (g > 0.5 ? 1 : -1) * (3.9 + 13 * h * h); if (ss > TUN[0] - 4 && ss < TUN[1] + 4 || D.stations.some(S => Math.abs(S.s - ss) < S.len / 2 + 8 && Math.abs(off) < 14)) continue; const o = path.at(ss, off, {}); if (Math.abs(getH(o.x, o.z) - o.y) > 12) continue; const w = riverPt(o.x, o.z); if (Math.hypot(w[0] - o.x, w[2] - o.z) < w[3] / 2 + 1) continue; kept.push(o.x, o.z, (h * 7 % 1) > 0.965 ? 0.6 + 0.4 * g : 0.22 + 0.42 * ((g * 13) % 1), (h * 7 % 1) > 0.965 ? 9 : 8); }
   rail.caley.t0 = tArrive + 4;
+  // the one motor car: it meets the camera among the villas of Juniper Green
+  const tourer = new Tourer(scene, rail.roads.lanes.lanark); { const q = shots.find(v => v.cap && v.cap[1] === 'Villas and front gardens'), l = rail.roads.lanes.lanark, [cx, cz] = mw(3914, 4257.5); let b = 1e9, sc = 0; l.p.forEach((v, i) => { const d = Math.hypot(v[0] - cx, v[2] - cz); if (d < b) { b = d; sc = i * 4; } }); tourer.plan(q.sim0, sc + 92, 4.6, -1); }
   const trees = new Trees(scene, new Float32Array(kept), kinds, [], SUN);
 
   const captions = shots.filter(q => q.cap).map(q => ({ t0: q.t0 + (q.t0 ? 0.7 : 7.9), len: Math.min(11, q.d - 1.6), when: q.cap[0], title: q.cap[1], text: q.cap[2], right: !!q.cap[3] }));
@@ -375,7 +378,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
     const miles = Math.max(0, (s - sStart) / 1609.34);
     readout.textContent = `${Math.round(v * 2.237)} mph · ${miles.toFixed(1)} miles from Balerno`;
 
-    rail.roads.traffic.update(simT); rail.caley.update(simT); rail.walk(simT);
+    rail.roads.traffic.update(simT); tourer.update(simT); rail.caley.update(simT); rail.walk(simT);
     tags.forEach((g, i) => { const on = tagShot[i] === sh && st.cam === 'cine', a = st.t - A.t0 - (A.tagAt || 1.4), e = A.t1 - st.t - 0.5; g.material.opacity = on ? Math.max(0, Math.min(1, a / 0.8, e / 0.6)) : 0; g.visible = g.material.opacity > 0; });
 
     terrain.update(camera, RENDER ? 9999 : 6);
@@ -389,7 +392,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   const [p0, q0] = shots[0].fn(0); camera.position.copy(p0); camera.lookAt(q0);
   terrain.update(camera, 9999);
   syncButtons(); setCam(st.cam);
-  window.__balerno = { path, V3: THREE.Vector3, film, sun, terrain, D, ENDS, timeAt, st, END, chapters, shots, jump, camera, renderer, cur, scene };
+  window.__balerno = { rail, tourer, path, V3: THREE.Vector3, film, sun, terrain, D, ENDS, timeAt, st, END, chapters, shots, jump, camera, renderer, cur, scene };
   status.textContent = 'Ready.'; barI.style.width = '100%';
   const go = $('go'); go.style.display = 'block'; go.focus();
   const begin = () => { $('intro').classList.add('gone'); hud.classList.add('on'); sound.start(); sound.setOn(st.sound); st.playing = true; syncButtons(); };
@@ -407,7 +410,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
       const W = c.width = film.w, H = c.height = film.h, s = H / 1080; g.clearRect(0, 0, W, H); g.textBaseline = 'alphabetic'; g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14 * s; g.shadowOffsetY = 1.5 * s;
       if (q.k === 'title') { g.textAlign = 'center'; g.fillStyle = '#f6ecd6'; g.font = `${104 * s}px ${FELL}`; g.fillText('The Balerno Branch', W / 2, H * 0.47); g.font = `italic ${40 * s}px ${FELL}`; g.fillStyle = '#e8c98a'; g.fillText('Balerno to Princes Street by the Water of Leith, summer 1905', W / 2, H * 0.47 + 66 * s); }
       else if (q.k === 'end') { const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(8,9,11,.74)'); v.addColorStop(1, 'rgba(8,9,11,.74)'); g.shadowBlur = 0; g.fillStyle = v; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.fillStyle = '#e8c98a'; g.font = `italic ${36 * s}px ${FELL}`; g.fillText('Traced from the Ordnance Survey 25-inch maps of the 1890s and 1900s', W / 2, H * 0.36);
-        g.fillStyle = '#f1e8d4'; g.font = `400 ${25 * s}px ${SANS}`; ['Map images reproduced with the permission of the National Library of Scotland  ·  maps.nls.uk', 'Terrain: Mapzen / AWS Terrain Tiles  ·  Woodhall Terrace outlines: © OpenStreetMap contributors', 'Stone, slate, ground and sky photographs: Poly Haven (CC0)  ·  Trees: EZ-Tree  ·  three.js', 'Village history: juniperGREEN300 and Currie & District Local History Society'.replace('juniperGREEN300', 'Juniper Green 300'), 'House heights, Currie to Juniper Green: LiDAR for Scotland Phase 5  ·  Open Government Licence v3', 'Crown copyright Scottish Government, SEPA and Fugro (2021)', 'Other building heights, colours, people and the timetable are interpretation'].forEach((l, i) => g.fillText(l, W / 2, H * 0.36 + (74 + i * 46) * s)); }
+        g.fillStyle = '#f1e8d4'; g.font = `400 ${25 * s}px ${SANS}`; ['Map images reproduced with the permission of the National Library of Scotland  ·  maps.nls.uk', 'Terrain: Mapzen / AWS Terrain Tiles  ·  Woodhall Terrace outlines: © OpenStreetMap contributors', 'Stone, slate, ground and sky photographs: Poly Haven (CC0)  ·  Trees: EZ-Tree  ·  three.js', 'Village history: juniperGREEN300 and Currie & District Local History Society'.replace('juniperGREEN300', 'Juniper Green 300'), 'Heights of surviving houses: LiDAR for Scotland Phase 5  ·  Open Government Licence v3', 'Crown copyright Scottish Government, SEPA and Fugro (2021)', 'Other heights, colours, people and the timetable are interpretation'].forEach((l, i) => g.fillText(l, W / 2, H * 0.36 + (74 + i * 46) * s)); }
       else { const w = 760 * s, x = q.right ? W - w - 60 * s : 92 * s, y1 = H - 96 * s; g.textAlign = 'left'; g.font = `400 ${26 * s}px ${SANS}`; const L = wrap(q.text, w), y0 = y1 - (L.length - 1) * 37 * s; const v = g.createRadialGradient(x + w * 0.35, y0, 0, x + w * 0.35, y0, w * 0.95); v.addColorStop(0, 'rgba(6,7,9,.52)'); v.addColorStop(1, 'rgba(6,7,9,0)'); g.shadowBlur = 0; g.fillStyle = v; g.fillRect(0, 0, W, H); g.shadowBlur = 12 * s;
         g.fillStyle = '#f1e8d4'; L.forEach((l, i) => g.fillText(l, x, y0 + i * 37 * s)); g.font = `${68 * s}px ${FELL}`; g.fillStyle = '#f8efdc'; g.fillText(q.title, x - 2 * s, y0 - 50 * s); g.font = `italic ${31 * s}px ${FELL}`; g.fillStyle = '#e8c98a'; g.fillText(q.when, x, y0 - 128 * s); }
       film.tO.dispose(); film.tO.needsUpdate = true;

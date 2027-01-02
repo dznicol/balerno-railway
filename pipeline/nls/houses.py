@@ -1,7 +1,9 @@
-"""Houses along Lanark Road, Currie to Juniper Green, drawn by eye off the zoom-18 map. One line each: front edge A-B and depth, in pixels of
+"""Houses of Balerno, Currie, Juniper Green, Colinton and Slateford, drawn by eye off the zoom-18 map. One line each: front edge A-B and depth, in pixels of
 an 8x view (origin below); depth is to the left of A->B. Heights come from the Scottish public sector LiDAR (phase 5, 50 cm) where the house
-still stands (see heights.py), otherwise s = single storey, d = two storeys. Extra letters: w limewashed, p pantiled, P<n> porches, o with open posts, q outhouse, x ignore the LiDAR (rebuilt or hidden)."""
-O=dict(c1=(2600,4790),c2=(2780,4750),c3=(2960,4660),j1=(3490,4300),j2=(3630,4190),j3=(3780,4130),j4=(3930,4060),j5=(4120,3970))
+still stands (see heights.py), otherwise s = single storey, d = two storeys. Extra letters: w limewashed, p pantiled, P<n> porches, o with open posts, q outhouse, x ignore the LiDAR (rebuilt or hidden), W white all round, m mill, e<h> eaves h metres."""
+O=dict(c1=(2600,4790),c2=(2780,4750),c3=(2960,4660),j1=(3490,4300),j2=(3630,4190),j3=(3780,4130),j4=(3930,4060),j5=(4120,3970),
+ b1=(930,5460),b2=(1130,5460),b3=(1130,5650),b4=(1330,5460),b5=(1330,5650),b6=(1510,5380),b7=(2030,5170),o1=(4690,3960),o2=(4860,3920),o3=(5030,3860),o4=(5030,3700),o5=(4780,4070),o6=(5010,3310),
+ s1=(5100,2980),s2=(5150,2800),s3=(5200,2620),s4=(5380,2540),s5=(5300,2440),i1=(4250,3900))
 T='''
 c1 440 1025 640 978 55 s P2 200-204 Lanark Road West: smiddy and cottages, 1902 photograph
 c1 548 775 632 945 48 s
@@ -172,6 +174,194 @@ j5 588 538 655 508 65 d the Manse
 j5 935 235 1088 430 38 s
 j5 1110 335 1185 285 42 d
 j5 1240 460 1308 415 50 d
+b1 415 662 520 620 50 s q x Pilmuir farm
+b1 385 678 478 868 -35 s q x
+b1 562 715 605 800 32 s x
+b1 472 750 555 920 32 s q x
+b1 555 920 655 878 45 d x
+b1 600 1012 642 988 45 s x
+b1 895 1028 950 1005 42 s x lodge
+b1 1578 918 1815 886 42 s x Ravelrig Cottages
+b2 905 580 1045 555 32 s
+b2 850 262 912 248 75 d x Mayfield
+b3 1222 1105 1285 1113 50 s Malleny lodge
+b3 1275 775 1302 785 32 s q x
+b4 395 825 465 795 75 d station villas
+b5 1325 1345 1445 1395 35 s q
+b5 1318 1382 1292 1505 40 s q
+b5 1265 1555 1428 1548 58 d Malleny House
+b6 880 388 945 468 57 d Newmills House
+b6 865 455 905 420 45 s
+b6 768 545 920 815 38 s q
+b6 935 820 1000 795 45 s
+b6 675 735 785 895 50 s q
+b6 738 728 828 668 32 s q
+b6 802 880 905 810 52 s q
+b6 565 782 680 700 38 s
+b6 648 635 745 555 22 s q
+b6 1205 672 1278 635 38 s x
+b6 590 965 625 948 42 s x
+b6 350 1110 358 1175 -32 s x
+b6 800 1018 910 962 42 s x
+b6 735 1050 800 1018 40 s x
+b6 708 1080 745 1182 72 d m e7.5 Newmills corn mill
+b7 945 585 1020 530 80 d Kinauld House
+b7 945 722 1000 692 32 s x
+b7 1015 820 1065 785 45 s x
+b7 1185 685 1350 525 55 d m e5
+b7 1305 270 1490 160 55 d x
+b7 1520 235 1475 110 -48 d x
+b7 40 1475 85 1450 45 s x
+b7 115 1475 148 1445 50 s x
+b7 110 1568 153 1530 45 s x
+o1 1250 552 1335 508 110 d
+o1 820 1130 852 1140 32 s q x
+o1 370 1318 618 1340 58 d mill terrace
+o1 735 1370 790 1375 38 s
+o1 812 1372 862 1376 65 d
+o1 768 1490 818 1492 48 d
+o2 382 535 438 568 55 d
+o2 523 385 558 418 60 d
+o2 918 530 995 592 38 s
+o2 868 625 920 678 45 s
+o2 948 1008 1020 1018 85 d Spylaw House
+o2 1022 1005 1072 1002 55 d
+o2 1365 598 1432 582 50 d
+o2 1455 558 1555 520 45 d
+o2 1385 748 1432 795 52 d
+o3 325 950 392 918 45 d inn
+o3 400 912 452 885 55 d
+o3 430 768 532 728 42 s
+o3 368 700 405 782 30 s q
+o3 588 822 642 795 50 d
+o3 660 795 715 765 32 s
+o3 505 785 525 825 22 s q
+o3 782 500 795 722 58 d
+o3 345 680 515 665 58 d x
+o3 370 588 468 572 65 d x
+o3 460 495 552 478 38 s x
+o3 1035 720 1090 720 68 d
+o3 1040 775 1095 840 30 s
+o3 428 1012 642 918 45 d Spylaw Street cottages
+o3 660 920 1010 815 42 d Spylaw Street cottages
+o3 645 1105 765 1130 55 d
+o3 775 1130 882 1135 32 s
+o3 905 1130 1060 1092 75 d post office
+o3 1130 1080 1245 1035 45 d inn
+o3 1285 1030 1360 985 45 s reading room
+o3 270 1215 385 1200 40 d
+o3 305 1055 365 1098 35 s
+o3 1090 1245 1138 1210 60 d
+o3 660 1440 735 1385 50 d
+o3 515 1480 570 1455 45 d
+o3 435 1515 482 1495 48 d
+o3 255 1590 310 1565 50 d
+o3 335 1555 388 1530 45 d
+o3 1260 1385 1355 1315 65 d
+o3 1095 1490 1195 1430 60 d
+o3 910 1598 1010 1550 65 d
+o3 1380 1598 1478 1550 80 d
+o3 1455 1205 1575 1115 45 d
+o3 1450 1300 1525 1380 30 s q
+o3 1195 332 1228 365 58 s
+o3 935 158 1005 158 32 s
+o3 992 168 1040 205 48 d
+o4 805 988 890 982 78 d
+o4 835 1108 912 1102 82 d
+o4 1065 990 1138 990 45 s
+o4 1375 1120 1430 1178 75 d Manse
+o4 1350 1405 1408 1350 60 d
+o4 665 1365 722 1355 50 d
+o5 285 385 430 495 48 d m e6 West Mills
+o5 452 512 525 515 38 s x
+o5 305 535 475 650 32 s x
+o5 488 605 515 612 50 s q x
+o5 497 682 437 780 38 s x
+o5 548 520 690 605 70 d m e10.5
+o5 692 606 965 755 80 d m e10.5
+o5 540 765 690 720 95 d m e8.5
+o5 625 803 680 790 70 d m e6.5
+o5 560 585 650 655 45 d m e7.5
+o5 795 1030 860 975 45 s q
+o5 1030 1205 1165 1150 95 d
+o5 1500 975 1525 1000 50 s
+o6 280 1213 425 1243 55 d m e7 Colinton Barley Mill
+o6 240 1232 270 1238 70 d m e6
+o6 215 1143 258 1148 140 d m e5.5
+o6 298 1022 355 1042 45 s x
+o6 505 1072 570 1040 62 d
+o6 478 1158 505 1148 25 s q x
+o6 832 910 865 912 140 d m e5 Kates Mill
+o6 748 715 830 718 88 d m e7
+o6 838 618 938 622 50 d m e5
+o6 885 690 938 685 42 s x
+o6 925 912 945 908 50 s q x
+o6 1025 865 1245 775 95 d m e7.5
+o6 1005 785 1050 765 90 d m e6
+o6 1115 965 1160 945 115 d m e7
+o6 1060 935 1100 920 45 s q x
+o6 1125 695 1185 675 45 s x
+o6 1245 695 1295 700 55 s x
+s1 590 25 540 152 42 s Redhall Bank Cottages
+s1 500 268 440 430 45 s x
+s1 440 432 525 458 65 s x
+s1 505 318 555 325 45 s x
+s1 540 905 592 850 85 d Millbank
+s1 320 920 385 965 35 s
+s1 312 890 365 910 38 s
+s1 285 1110 345 1060 28 s
+s1 275 970 348 1005 25 s q
+s1 1065 788 1135 788 32 s W x Boag's Mill
+s1 1168 950 1205 950 145 s W p x e4.5 Boag's Mill, whitewashed and pantiled in the photograph
+s1 1007 970 1140 970 36 s W x the long low range
+s1 1280 878 1338 850 38 s q x
+s2 530 642 590 605 45 s x Stoneyport
+s2 595 605 720 545 50 d x
+s2 715 535 805 495 32 s x
+s2 915 438 975 400 45 d x
+s2 805 472 885 452 14 s q x
+s2 455 1060 520 1120 60 d
+s2 185 1225 230 1225 45 s
+s2 1205 950 1268 945 50 s lodge
+s3 1100 190 1180 240 75 d
+s3 1012 485 1095 492 82 d
+s3 978 440 1018 445 42 s x
+s4 270 1025 120 890 42 d x Inglis Green Road, two-storey rows as in the Longstone postcard
+s4 118 888 -30 755 42 d x
+s4 210 1070 88 970 35 d x
+s4 86 968 -35 870 35 d x
+s4 5 705 205 877 42 d x
+s4 207 879 405 1050 42 d x
+s5 655 1500 752 1385 38 s q x
+s4 500 1046 545 1097 55 d x
+s4 530 1160 650 1065 35 s q x
+s4 612 1215 820 1410 52 d x
+s4 835 1425 940 1365 55 d x
+s4 945 1355 1125 1245 60 d x
+s4 890 1085 1145 1240 35 s x
+s4 735 1260 800 1320 50 s x
+s4 715 1185 755 1225 25 s q x
+s4 765 1100 825 1060 30 s q x
+s4 870 975 835 1065 38 d x
+s4 1215 1280 1060 1370 65 d x
+s4 1050 1380 905 1465 60 d x
+s4 900 1510 825 1555 50 d x
+s4 785 1505 600 1330 42 d x
+s4 690 1490 575 1375 32 s x
+s4 700 1560 590 1490 45 s x
+s4 1140 1500 1195 1465 50 s x
+s4 1430 920 1502 868 80 s e4.2 school
+s5 220 960 305 1030 32 s q x Graysmill Farm
+s5 240 1080 400 1250 45 s q x
+s5 400 1250 455 1195 50 d x
+s5 325 935 470 1120 35 s x
+s5 555 1250 585 1310 30 s x
+s5 132 1305 165 1300 80 s x
+i1 382 965 498 915 48 s Curriemuir End
+i1 525 930 577 902 85 d Curriemuirend Inn
+i1 580 880 650 838 48 s
+i1 665 830 735 805 50 d
+i1 785 770 832 745 45 s
 '''
 def houses():
     """[{r: four corners in z16 px, front edge first, t: 's'|'d', f: flags, n: note}]"""
@@ -179,7 +369,8 @@ def houses():
     for l in T.strip().split('\n'):
         v=l.split(); o=np.array(O[v[0]],float); a,b=[o+np.array(v[i:i+2],float)/8 for i in(1,3)]; d=float(v[5])/8; u=(b-a)/np.hypot(*(b-a)); n=np.array([u[1],-u[0]])
         k=7; f=[]
-        while k<len(v) and (v[k] in('w','p','q','x','o') or (v[k][0]=='P' and v[k][1:].isdigit())): f.append(v[k]); k+=1
+        while k<len(v) and (v[k] in('w','p','q','x','o','W','m') or (v[k][0]=='e' and v[k][1:].replace('.','').isdigit()) or (v[k][0]=='P' and v[k][1:].isdigit())): f.append(v[k]); k+=1
         r=np.array([a,b,b+n*d,a+n*d]); r=r[[2,3,0,1]] if far((r[2]+r[3])/2)<far((a+b)/2) else r                      # the front is the side nearest a road
+        if 'm' in f: f.append('x')
         out.append(dict(r=r,t=v[6],f=f,n=' '.join(v[k:])))
     return out

@@ -11,7 +11,7 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
 
 - **From the maps.** The Ordnance Survey 25-inch sheets of c.1892-1905, read at 0.33 m a pixel: the railway's exact line
   (snapped to the printed rails), stations, the 150-yard tunnel, bridges, sidings and yards, the Water of Leith and its
-  weirs, the Union Canal, 1,909 building outlines near the line, field boundaries, roads, woods and trees. The rail
+  weirs, the Union Canal, 2,047 building outlines near the line, field boundaries, roads, woods and trees. The rail
   level comes from the spot heights and benchmarks printed beside the line, and modern elevation data is corrected to them.
 - **From written history and photographs.** The engine is a McIntosh 104 class 'Balerno tank' (1899, 4 ft 6 in wheels), its
   details taken from photographs of the preserved sister type No. 419; six four-wheeled carriages; the timber station at Currie;
@@ -25,9 +25,11 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
   postcard; its plan is a guess), Kinleith's 280 ft chimney and the sixteen houses of
   old Woodhall Terrace (their plots are from modern mapping; the date of each house, and the design of the fronts and roofs,
   are guesswork).
-- **Lanark Road, Currie to Juniper Green.** 169 houses and outbuildings drawn by eye from the map. Where the same house still
-  stands, its eaves and ridge come from the 2020-21 LiDAR survey; the rest are one or two storeys from records and photographs.
-  The East Currie cottages follow a postcard of about 1900, and the smithy row a photograph of 1902.
+- **Village houses.** 357 houses, mills and outbuildings in Balerno, Currie, Juniper Green, Colinton and Slateford drawn by eye
+  from the map. For about 180 that still stand, the eaves and ridge come from the 2020-21 LiDAR survey. The rest, which include
+  most of old Balerno station and Slateford, are one or two storeys from records and photographs, and the mills are estimates.
+  The East Currie cottages follow a postcard of about 1900, the smithy row a photograph of 1902, Slateford's terraces a postcard
+  of Longstone, and Boag's Mill a photograph of about 1900.
 - **Invented.** Other building heights, materials and colours, roof shapes, tree species, crops, people, the timetable and the
   camera work. Farther than about 450 m from the line buildings are plain blocks, and east of the map sheet the Old and New
   Towns are filled in by rule. The automatic reading of the maps makes some mistakes.
@@ -49,7 +51,7 @@ The film is code: a three.js scene generated from the maps, with no hand-built 3
 | In the scene | |
 |---|---|
 | Railway in the film | 12.6 km |
-| Detailed buildings near the line | 1,909 |
+| Detailed buildings near the line | 2,047 |
 | Simpler buildings farther off | 7,654 (about 5,400 of them filled in by rule, east of the map sheet) |
 | Trees | about 52,000 |
 | Bushes and hedge plants | about 250,000 |
@@ -101,7 +103,7 @@ The hand-read line, levels, weirs, yards and roads are in `pipeline/nls/trace.py
 
 - Map images reproduced with the permission of the [National Library of Scotland](https://maps.nls.uk/) (CC-BY). No map
   images are included here.
-- House heights, Currie to Juniper Green: LiDAR for Scotland Phase 5, Crown copyright Scottish Government, SEPA and Fugro (2021),
+- Heights of surviving houses: LiDAR for Scotland Phase 5, Crown copyright Scottish Government, SEPA and Fugro (2021),
   [Open Government Licence v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 - Terrain: [Mapzen / AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
 - Stone, slate, ground and sky photographs: [Poly Haven](https://polyhaven.com/) (CC0). Trees grown with

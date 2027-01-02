@@ -154,7 +154,7 @@ for o,hs in offroad(pieces(B)):
         roofmesh(Q,[(0,1,5),(0,5,4),(2,3,4),(2,4,5)]+([(3,0,4),(1,2,5)] if hip else []),Y,kind,rc,seed,None)
         if not hip:
             for a_,b_,m_ in ((P[3],P[0],m0),(P[1],P[2],m1)):                      # stone gables
-                V.extend([[a_[0],yT,a_[1]],[b_[0],yT,b_[1]],[m_[0],yT+rh,m_[1]]]); A.extend([[0,-L1,hw,hw],[L1,-L1,hw,hw],[L1/2,-L1,hw+rh,hw]]); C.extend([[kind,seed,col,0]]*3); I.extend([nv,nv+1,nv+2]); nv+=3
+                V.extend([[a_[0],yT,a_[1]],[b_[0],yT,b_[1]],*[[m_[0],yT+rh,m_[1]]]*2]); A.extend([[0,-L1,hw,hw],[L1,-L1,hw,hw],*[[L1/2,-L1,hw+rh,hw]]*2]); C.extend([[kind,seed,col,0]]*4); I.extend([nv,nv+1,nv+2]); nv+=4      # always four corners to a wall: roads.js reads the list in fours
         if hw>2.9 and kind not in (3,) and ar>28 and not (kind==4 and ar<150):
             an=math.atan2(ux[1],ux[0])
             for m_,sg in ((m0r,1),(m1r,-1)):
@@ -218,7 +218,7 @@ def tent(m0,m1,nv_,hwid,y,rh,ov,rc,seed,kind,hip=0):                        # a 
     u=(m1-m0)/np.hypot(*(m1-m0)); a,b=m0-u*ov,m1+u*ov; d=nv_*(hwid+ov); dy=ov*rh/hwid
     roofmesh([a-d,b-d,b+d,a+d,m0+u*hip-(0 if hip else u*ov),m1-u*hip+(0 if hip else u*ov)],[(0,1,5),(0,5,4),(2,3,4),(2,4,5)]+([(3,0,4),(1,2,5)] if hip else []),[y-dy]*4+[y+rh]*2,kind,rc,seed,None)
 def gable(a,b,m,y,rh,hw,kind,seed,col,fl=1):
-    global nv; l=math.hypot(*(b-a)); V.extend([[a[0],y,a[1]],[b[0],y,b[1]],[m[0],y+rh,m[1]]]); A.extend([[0,-l,hw,hw],[l,-l,hw,hw],[l/2,-l,hw+rh,hw]]); C.extend([[kind,seed,col,fl]]*3); I.extend([nv,nv+1,nv+2]); nv+=3
+    global nv; l=math.hypot(*(b-a)); V.extend([[a[0],y,a[1]],[b[0],y,b[1]],*[[m[0],y+rh,m[1]]]*2]); A.extend([[0,-l,hw,hw],[l,-l,hw,hw],*[[l/2,-l,hw+rh,hw]]*2]); C.extend([[kind,seed,col,fl]]*4); I.extend([nv,nv+1,nv+2]); nv+=4
 def post(p,q,y0,y1,seed):
     global nv; V.extend([[p[0],y0,p[1]],[q[0],y0,q[1]],[q[0],y1,q[1]],[p[0],y1,p[1]]]); A.extend([[0,.15,1,3],[.15,.15,1,3],[.15,.15,1,3],[0,.15,1,3]]); C.extend([[5,seed,4,1]]*4); I.extend([nv,nv+1,nv+2,nv,nv+2,nv+3]); nv+=4
 for h in HS:
@@ -239,8 +239,10 @@ for h in HS:
     if h.get('ok'): hw,rt=h['eave'],h['ridge']
     elif h.get('cov',0)>=.9 and h['ridge']<=11.2 and 'x' not in f: rt=h['ridge']; hw=max(2.4,rt-.38*W_); hip=abs(h['k'])<.2 and max(L0,L1)/W_<1.6
     else: hw={'s':2.5 if 'q' in f or 'w' in f else 2.8,'d':5.3}[h['t']]; rt=hw+.4*W_
-    hw=min(hw,7.6); rh=float(np.clip(rt-hw,.22*W_,.62*W_)); old=h['r'][0][0]<3400
-    kind=5 if 'w' in f else 0 if 'q' in f or h['t']=='s' or old else 2; rc=2 if 'p' in f else 0; seed=int(r2.integers(256)); col=int(r2.integers(6)); 
+    for z in f:
+        if z[0]=='e': hw=float(z[1:]); rt=hw+.4*W_
+    hw=min(hw,7.6) if 'm' not in f else hw; rh=float(np.clip(rt-hw,.22*W_,.62*W_)); old=h['r'][0][0]<3400 or h['r'][0][1]<3200
+    kind=5 if 'w' in f or 'W' in f else 4 if 'm' in f else 0 if 'q' in f or h['t']=='s' or old else 2; rc=2 if 'p' in f else 0; seed=int(r2.integers(256)); col=int(r2.integers(6)); 
     fm=(P[0]+P[1])/2; gap=LineString(P[:2]).distance(ROAD); par=max(abs(np.dot((P[1]-P[0])/np.hypot(*(P[1]-P[0])),t_)) for t_ in [(lambda a:(a[1]-a[0])/np.hypot(*(a[1]-a[0])))(LN[max(0,LT.query(fm)[1]-1):][:2])]); under=float(np.median(hz(P)))
     base=max(float(LY[LT.query(fm)[1]])+.12 if gap<4 else float(np.median(hz(P[0]+np.linspace(.1,.9,7)[:,None]*(P[1]-P[0])-n_*2.5))),under-1.2)   # level with the road or path outside the door
     if h.get('ok') or h.get('cov',0)>=.9: hw-=float(np.clip(h.get('gf',0),-1.5,1.5)); hw=max(hw,2.2)
@@ -268,7 +270,7 @@ for h in HS:
             gable(a+out*1.25,b+out*1.25,c+out*1.25,g+ph,.72,ph,5,seed,4); tent(c-out*.0,c+out*1.25,ux,.8,g+ph,.72,.12,rc,seed,5)
     for q_ in range(c0,len(C)): C[q_]=[*C[q_][:3],1]
     if 'w' in f:                                                           # limewash on the long walls only, the gables bare rubble
-        for q_ in range(c0,c0+4*4+(0 if hip else 6)):
+        for q_ in range(c0,c0+4*4+(0 if hip else 8)):
             i_=c0+(q_-c0)//4*4
             if q_>=c0+16 or abs(np.dot([V[i_+1][0]-V[i_][0],V[i_+1][2]-V[i_][2]],u))<1: C[q_]=[0,*C[q_][1:]]
     FIN.append([P.tolist(),[]]); stats['hand']=stats.get('hand',0)+1

@@ -15,11 +15,16 @@ ROADS=dict(
  gillespie=[(4443,3936),(4455,3957),(4472,3974.7),(4504,3988),(4537.7,3998),(4611,4011),(4671,4015),(4709,4018),(4747.5,4025.5),(4785.8,4037),(4822,4047),(4845,4055),(4876,4049.6),(4899,4034),(4922,4007.5),(4937,3984.5),(4954,3969),(4969.6,3973),(4990.6,3984.5),(5013.6,3994),(5033,4001.7),(5071,4003.6),(5110,4005.5),(5150,4005),(5183.7,4001),(5199,3993.6),(5237,3965)])
 SNAP={'lanark':1,'gillespie':1,'curriehill':1,'baberton':1}
 # read again beside the houses, where the snapping above settled on a garden wall or a house front: the road runs through these points
-HAND=dict(lanark=[(2735.3,4898.5),(2749,4900),(2766,4899.2),(2787.5,4894.8),(2806,4888)],belmont=[(3769.3,4209.4),(3736.2,4227.5),(3680,4260),(3668,4267)])
+HAND=[('lanark',[(2735.3,4898.5),(2749,4900),(2766,4899.2),(2787.5,4894.8),(2806,4888)]),('belmont',[(3769.3,4209.4),(3736.2,4227.5),(3680,4260),(3668,4267)]),
+ ('lanark',[(5155,2952.5),(5176.3,2930.6),(5207.8,2899.1),(5220,2884.8),(5237.5,2875),(5257.5,2866),(5277.3,2854.6),(5300.6,2840.6),(5322.5,2829.4),(5337.5,2820.6),(5350,2810)]),
+ ('gillespie',[(4860,4050.6),(4875,4045.6),(4886.9,4038.1),(4901.9,4021.9),(4920,4001.9),(4930,3990),(4941.3,3976.9),(4951.9,3966.3),(4958.8,3964),(4966.3,3967.3),(4972.5,3971),(4997.5,3983.1),(5028.8,3997.8),(5045,4001.3)])]
+NEW=dict(spylaw=(7.5,[(5035,3997),(5048.8,3988.8),(5072.5,3980),(5111,3966),(5130,3958),(5151.9,3950),(5160,3935),(5164.4,3918.8),(5168.8,3905),(5172.5,3896),(5167,3886),(5162.5,3873)]),        # Spylaw Street and the brig below the kirk
+ inglisgreen=(8.5,[(5483.8,2722.5),(5466,2706),(5451.9,2693.8),(5440,2681.9),(5428,2670),(5405,2650),(5380,2630),(5356,2612.5),(5337.5,2600),(5318.7,2587.5),(5300,2573.7)]))
 def by_hand(out):
-    for n,h in HAND.items():
-        h=np.array(h); p=np.array(out[n]['p']); o=np.argsort(h[:,0]); x=p[:,0]; lo,hi=h[:,0].min(),h[:,0].max(); y=np.interp(x,h[o,0],h[o,1]); k=np.clip(np.minimum(x-lo+14,hi+14-x)/14,0,1) if n=='lanark' else 1
+    for n,h in HAND:
+        h=np.array(h); p=np.array(out[n]['p']); o=np.argsort(h[:,0]); x=p[:,0]; lo,hi=h[:,0].min(),h[:,0].max(); y=np.interp(x,h[o,0],h[o,1]); k=np.clip(np.minimum(x-lo+14,hi+14-x)/14,0,1) if n!='belmont' else 1
         p[:,1]+=(y-p[:,1])*k; p=nd.gaussian_filter1d(p,1.5,axis=0,mode='nearest') if n!='lanark' else p; out[n]['p']=[[round(float(v),2) for v in q] for q in p]
+    for n,(wd,P) in NEW.items(): out[n]=dict(p=[[round(float(v),2) for v in q] for q in nd.gaussian_filter1d(dense(P),1.5,axis=0,mode='nearest')],w=wd)
     return out
 def dense(P,st=3.0):
     P=np.array(P,float); d=np.r_[0,np.cumsum(np.hypot(*np.diff(P,axis=0).T))]; s=np.arange(0,d[-1],st); return np.stack([np.interp(s,d,P[:,k]) for k in (0,1)],1)
