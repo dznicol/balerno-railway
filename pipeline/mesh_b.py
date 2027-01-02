@@ -69,7 +69,13 @@ def offroad(B):                                                            # not
             if g.is_empty or g.area<36 or g.area<0.12*full.area: continue
             g=g.simplify(0.5); yield wi(np.array(g.exterior.coords)[:-1]).tolist(),[wi(np.array(i.coords)[:-1]).tolist() for i in g.interiors]
 B=[b for b in B if not (Polygon(b[0]).buffer(0).distance(Point(2640,4946))<1 and Polygon(b[0]).buffer(0).area>200)]+[[[[2631.5,4947],[2642.5,4936.5],[2646,4941],[2635.5,4951.5]],[]]]
+HS=json.load(open('nls/houses.json')); HU=unary_union([Polygon(w(h['r'])).buffer(0.3) for h in HS]); FALSE=[Point(p) for p in w([(2999,4811),(2643,4952)])]; mark=None
+def undo():                                                                # take back a building that houses.json replaces
+    global nv,nr,mark
+    if mark is None: return
+    a,b,c_,d=mark; del V[a:],A[a:],C[a:],I[b:],RV[c_:],RA[c_:],RI[d:],CH[mark_ch:],FIN[mark_f:]; nv,nr=a,c_; mark=None
 for o,hs in offroad(pieces(B)):
+    undo(); q_=Polygon(w(o)).buffer(0); mark,mark_ch,mark_f=((len(V),len(I),len(RV),len(RI)),len(CH),len(FIN)) if q_.intersects(HU) or any(q_.distance(z)<1 for z in FALSE) else (None,0,0)
     P=w(o); c=P.mean(0); pg=Polygon(P)
     if not pg.is_valid: pg=pg.buffer(0)
     keepit=(not pg.is_empty) and any(pg.distance(a_)<8 for a_ in ADD)
@@ -205,6 +211,68 @@ for o,hs in offroad(pieces(B)):
                 q=np.stack([xx-xx.mean(),yy-yy.mean()]); ev,ec=np.linalg.eigh(q@q.T); an=math.atan2(ec[1,1],ec[0,1])
                 chimney(p[0],p[1],yT+min(dist[y_,x_],6.0)*0.72-0.9,an+math.pi/2,min(3.4,dist[y_,x_]*0.75) if kind==1 else 1.5,0.8,2.6 if kind==1 else 1.9,7 if kind==1 else 3,col)
     FIN.append([P.tolist(),[q.tolist() for q in holes]]); n+=1; stats[kind]=stats.get(kind,0)+1
+undo()
+# ---- the houses of Lanark Road, Currie to Juniper Green: drawn by hand, with eaves and ridges measured by LiDAR where the house still stands
+r2=np.random.default_rng(1905); moved=[]; APRON=[]; LN=np.concatenate([np.array(r['p'])[:,[0,2]] for r in J['roads']]); LY=np.concatenate([np.array(r['p'])[:,1] for r in J['roads']]); LT=cKDTree(LN)
+def tent(m0,m1,nv_,hwid,y,rh,ov,rc,seed,kind,hip=0):                        # a pitched roof on the ridge line m0-m1
+    u=(m1-m0)/np.hypot(*(m1-m0)); a,b=m0-u*ov,m1+u*ov; d=nv_*(hwid+ov); dy=ov*rh/hwid
+    roofmesh([a-d,b-d,b+d,a+d,m0+u*hip-(0 if hip else u*ov),m1-u*hip+(0 if hip else u*ov)],[(0,1,5),(0,5,4),(2,3,4),(2,4,5)]+([(3,0,4),(1,2,5)] if hip else []),[y-dy]*4+[y+rh]*2,kind,rc,seed,None)
+def gable(a,b,m,y,rh,hw,kind,seed,col,fl=1):
+    global nv; l=math.hypot(*(b-a)); V.extend([[a[0],y,a[1]],[b[0],y,b[1]],[m[0],y+rh,m[1]]]); A.extend([[0,-l,hw,hw],[l,-l,hw,hw],[l/2,-l,hw+rh,hw]]); C.extend([[kind,seed,col,fl]]*3); I.extend([nv,nv+1,nv+2]); nv+=3
+def post(p,q,y0,y1,seed):
+    global nv; V.extend([[p[0],y0,p[1]],[q[0],y0,q[1]],[q[0],y1,q[1]],[p[0],y1,p[1]]]); A.extend([[0,.15,1,3],[.15,.15,1,3],[.15,.15,1,3],[0,.15,1,3]]); C.extend([[5,seed,4,1]]*4); I.extend([nv,nv+1,nv+2,nv,nv+2,nv+3]); nv+=4
+for h in HS:
+    P=w(h['r']); f=h['f']
+    n_=(P[3]-P[0])/np.hypot(*(P[3]-P[0]))
+    P0=P; ux=(P[1]-P[0])/np.hypot(*(P[1]-P[0])); best=None                 # the modelled roads are a little wider than the real ones in places: step back or trim an end, as little as will do
+    if Polygon(P).intersection(ROAD).area>.3:
+        for dn in np.arange(0,6.1,.25):
+            for ta in np.arange(0,5.1,.5):
+                for tb in np.arange(0,5.1,.5):
+                    cost=dn+.7*(ta+tb)
+                    if best and cost>=best[0]: continue
+                    q=P0+n_*dn; q=np.array([q[0]+ux*ta,q[1]-ux*tb,q[2]-ux*tb,q[3]+ux*ta])
+                    if Polygon(q).intersection(ROAD).area<.3: best=(cost,q,dn,ta,tb)
+        if best: P=best[1]; moved.append((h['n'] or [round(float(v)) for v in h['r'][0]],*[float(v) for v in best[2:]]))
+        else: print('STILL IN THE ROAD',h['n'],h['r'][0])
+    L0,L1=np.hypot(*(P[1]-P[0])),np.hypot(*(P[2]-P[1])); W_=min(L0,L1); hip=False
+    if h.get('ok'): hw,rt=h['eave'],h['ridge']
+    elif h.get('cov',0)>=.9 and h['ridge']<=11.2 and 'x' not in f: rt=h['ridge']; hw=max(2.4,rt-.38*W_); hip=abs(h['k'])<.2 and max(L0,L1)/W_<1.6
+    else: hw={'s':2.5 if 'q' in f or 'w' in f else 2.8,'d':5.3}[h['t']]; rt=hw+.4*W_
+    hw=min(hw,7.6); rh=float(np.clip(rt-hw,.22*W_,.62*W_)); old=h['r'][0][0]<3400
+    kind=5 if 'w' in f else 0 if 'q' in f or h['t']=='s' or old else 2; rc=2 if 'p' in f else 0; seed=int(r2.integers(256)); col=int(r2.integers(6)); 
+    fm=(P[0]+P[1])/2; gap=LineString(P[:2]).distance(ROAD); par=max(abs(np.dot((P[1]-P[0])/np.hypot(*(P[1]-P[0])),t_)) for t_ in [(lambda a:(a[1]-a[0])/np.hypot(*(a[1]-a[0])))(LN[max(0,LT.query(fm)[1]-1):][:2])]); under=float(np.median(hz(P)))
+    base=max(float(LY[LT.query(fm)[1]])+.12 if gap<4 else float(np.median(hz(P[0]+np.linspace(.1,.9,7)[:,None]*(P[1]-P[0])-n_*2.5))),under-1.2)   # level with the road or path outside the door
+    if h.get('ok') or h.get('cov',0)>=.9: hw-=float(np.clip(h.get('gf',0),-1.5,1.5)); hw=max(hw,2.2)
+    if gap<2.3 and par>.96 and 'q' not in f: APRON.append([round(float(v),2) for q in P[:2] for v in q])
+    y0=float(hz(P).min())-1.0
+    sa=((P[:,0]*np.roll(P[:,1],-1))-(np.roll(P[:,0],-1)*P[:,1])).sum(); R_=P if sa<=0 else P[::-1]
+    c0=len(C); [wall(R_[i],R_[(i+1)%4],y0,hw,base,kind,seed,col) for i in range(4)]
+    Q=P if L0>=L1 else np.roll(P,-1,0); m0,m1=(Q[0]+Q[3])/2,(Q[1]+Q[2])/2; u=(m1-m0)/np.hypot(*(m1-m0)); nn=np.array([-u[1],u[0]]); long_=max(L0,L1); yT=base+hw
+    tent(m0,m1,nn,W_/2,yT,rh,.22,rc,seed,kind,W_*.42 if hip else 0)
+    if not hip: gable(Q[3],Q[0],m0,yT,rh,hw,kind,seed,col); gable(Q[1],Q[2],m1,yT,rh,hw,kind,seed,col)
+    if 'q' not in f:
+        k=max(1,round(long_/10)); an=math.atan2(u[1],u[0]); ends=[W_*.42+.3,long_-W_*.42-.3] if hip else [.42,long_-.42]
+        for t in ([ends[0]] if long_<8 else np.linspace(ends[0],ends[1],k+1)): q=m0+u*t; chimney(q[0],q[1],yT+rh-.6,an+math.pi/2,1.3 if W_>5.5 else .95,.6,1.55,3 if W_>7 else 2,col)
+    for f_ in f:
+        if f_[0]!='P': continue
+        k=int(f_[1:]); ux=(P[1]-P[0])/L0; out=-n_
+        for j in range(k):                                                 # timber porches with a little gabled roof, as in both postcards
+            c=P[0]+ux*L0*((j+.5)/k if k>2 else .36+.34*j); g=base; a,b=c-ux*.8,c+ux*.8; ph=2.15
+            if 'o' in f:
+                for z in (a+out*1.15,b+out*1.15,a+out*.08,b+out*.08):        # square posts
+                    pq=[z+ux*i_*.075+out*j_*.075 for i_,j_ in ((-1,-1),(1,-1),(1,1),(-1,1))]
+                    for i_ in range(4): post(pq[i_],pq[(i_+1)%4],g-.3,g+ph,seed)
+            else:
+              for s0,s1 in ((a,a+out*1.25),(b+out*1.25,b)): wall(s0,s1,g-.4,ph,g,5,seed,4)
+            gable(a+out*1.25,b+out*1.25,c+out*1.25,g+ph,.72,ph,5,seed,4); tent(c-out*.0,c+out*1.25,ux,.8,g+ph,.72,.12,rc,seed,5)
+    for q_ in range(c0,len(C)): C[q_]=[*C[q_][:3],1]
+    if 'w' in f:                                                           # limewash on the long walls only, the gables bare rubble
+        for q_ in range(c0,c0+4*4+(0 if hip else 6)):
+            i_=c0+(q_-c0)//4*4
+            if q_>=c0+16 or abs(np.dot([V[i_+1][0]-V[i_][0],V[i_+1][2]-V[i_][2]],u))<1: C[q_]=[0,*C[q_][1:]]
+    FIN.append([P.tolist(),[]]); stats['hand']=stats.get('hand',0)+1
+json.dump(APRON,open('nls/aprons.json','w')); print(len(APRON),'open to the footway;',len(moved),'houses moved or trimmed (back, end A, end B in metres):',moved)
 V=np.array(V,np.float32);A=np.array(A,np.float32);C=np.array(C,np.uint8);I=np.array(I,np.uint32);RV=np.array(RV,np.float32);RA=np.array(RA,np.uint8);RI=np.array(RI,np.uint32);CH=np.array(CH,np.float32)
 json.dump(FIN,open('nls/bfinal.json','w'))
 parts=dict(V=V,A=A,C=C,I=I,RV=RV,RA=RA,RI=RI,CH=CH); hd={};off=0;bl=b''

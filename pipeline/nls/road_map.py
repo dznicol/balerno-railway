@@ -14,6 +14,13 @@ ROADS=dict(
  bavelaw=[(1357,5552),(1342,5594),(1326.5,5625),(1313,5659),(1302,5690)],
  gillespie=[(4443,3936),(4455,3957),(4472,3974.7),(4504,3988),(4537.7,3998),(4611,4011),(4671,4015),(4709,4018),(4747.5,4025.5),(4785.8,4037),(4822,4047),(4845,4055),(4876,4049.6),(4899,4034),(4922,4007.5),(4937,3984.5),(4954,3969),(4969.6,3973),(4990.6,3984.5),(5013.6,3994),(5033,4001.7),(5071,4003.6),(5110,4005.5),(5150,4005),(5183.7,4001),(5199,3993.6),(5237,3965)])
 SNAP={'lanark':1,'gillespie':1,'curriehill':1,'baberton':1}
+# read again beside the houses, where the snapping above settled on a garden wall or a house front: the road runs through these points
+HAND=dict(lanark=[(2735.3,4898.5),(2749,4900),(2766,4899.2),(2787.5,4894.8),(2806,4888)],belmont=[(3769.3,4209.4),(3736.2,4227.5),(3680,4260),(3668,4267)])
+def by_hand(out):
+    for n,h in HAND.items():
+        h=np.array(h); p=np.array(out[n]['p']); o=np.argsort(h[:,0]); x=p[:,0]; lo,hi=h[:,0].min(),h[:,0].max(); y=np.interp(x,h[o,0],h[o,1]); k=np.clip(np.minimum(x-lo+14,hi+14-x)/14,0,1) if n=='lanark' else 1
+        p[:,1]+=(y-p[:,1])*k; p=nd.gaussian_filter1d(p,1.5,axis=0,mode='nearest') if n!='lanark' else p; out[n]['p']=[[round(float(v),2) for v in q] for q in p]
+    return out
 def dense(P,st=3.0):
     P=np.array(P,float); d=np.r_[0,np.cumsum(np.hypot(*np.diff(P,axis=0).T))]; s=np.arange(0,d[-1],st); return np.stack([np.interp(s,d,P[:,k]) for k in (0,1)],1)
 if __name__=='__main__':
@@ -37,4 +44,4 @@ if __name__=='__main__':
             for k in range(len(s)-1,0,-1): j.append(B[k][j[-1]])
             j=np.array(j[::-1]); s=s+nrm*cs[j][:,None]; wid=float(np.median(bw[np.arange(len(s)),j]))*1.343; s=nd.gaussian_filter1d(s,2.5,axis=0,mode='nearest')
         out[n]=dict(p=[[round(float(v),2) for v in q] for q in s],w=round(wid,1)); print(n,len(s),out[n]['w'])
-    json.dump(out,open(os.path.join(HERE,'roads.json'),'w'))
+    json.dump(by_hand(out),open(os.path.join(HERE,'roads.json'),'w'))

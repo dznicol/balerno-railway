@@ -1,0 +1,185 @@
+"""Houses along Lanark Road, Currie to Juniper Green, drawn by eye off the zoom-18 map. One line each: front edge A-B and depth, in pixels of
+an 8x view (origin below); depth is to the left of A->B. Heights come from the Scottish public sector LiDAR (phase 5, 50 cm) where the house
+still stands (see heights.py), otherwise s = single storey, d = two storeys. Extra letters: w limewashed, p pantiled, P<n> porches, o with open posts, q outhouse, x ignore the LiDAR (rebuilt or hidden)."""
+O=dict(c1=(2600,4790),c2=(2780,4750),c3=(2960,4660),j1=(3490,4300),j2=(3630,4190),j3=(3780,4130),j4=(3930,4060),j5=(4120,3970))
+T='''
+c1 440 1025 640 978 55 s P2 200-204 Lanark Road West: smiddy and cottages, 1902 photograph
+c1 548 775 632 945 48 s
+c1 690 965 797 910 55 d Riccarton Arms
+c1 830 890 910 845 45 s
+c1 718 668 812 855 40 s q
+c1 945 862 1000 828 55 d 194 Lanark Road West, two storeys, 18th century
+c1 1000 828 1068 787 55 s x Post Office, single storey
+c1 1118 790 1150 843 38 s toll house
+c1 1268 860 1400 815 45 d Easter Currie farmhouse
+c1 1160 725 1215 840 42 s
+c1 1205 735 1345 660 45 s
+c1 1420 778 1555 735 43 s q steading
+c1 1406 737 1541 694 43 s q
+c1 1392 696 1527 653 43 s q
+c1 1432 818 1560 772 38 s w farm cottages, limewashed in the East Currie postcard
+c1 1010 973 1103 960 48 s
+c1 1022 1165 1070 1150 32 s
+c1 692 1296 812 1226 32 s
+c1 1388 948 1672 857 38 s P5 o East Currie Cottages
+c1 275 1300 372 1195 38 s 209 Lanark Road West
+c2 150 1047 207 1027 80 s x
+c2 100 1045 150 1030 40 s x
+c2 288 993 385 960 72 d
+c2 445 932 517 905 62 d police station
+c2 293 1213 438 1155 42 s 161-165 Lanark Road West, cottages with attics
+c2 246 1302 320 1285 48 s
+c2 530 1115 580 1090 45 s
+c2 600 1090 700 1050 48 s
+c2 705 1023 880 948 40 s
+c2 795 990 830 1085 25 s q
+c2 900 948 978 918 55 d inn
+c2 978 900 1055 868 52 d
+c2 1095 858 1178 815 38 s
+c2 1070 900 1115 885 45 s
+c2 1290 795 1415 750 62 d
+c3 110 1430 235 1370 50 d 111-113 Lanark Road West
+c3 430 1246 488 1212 55 d 105 Curriebank
+c3 480 1125 510 1105 28 s q
+c3 607 1118 662 1075 58 d 99-101
+c3 730 978 775 942 32 s
+c3 955 1258 1030 1212 28 s
+c3 1400 1182 1462 1170 42 s
+j1 355 1510 440 1475 95 d
+j1 765 1570 808 1540 62 d
+j1 655 1398 757 1350 45 d
+j1 625 1415 650 1400 75 s q
+j1 965 1450 1045 1405 75 d
+j1 1145 1355 1225 1310 62 d
+j1 1095 1480 1240 1445 35 s q
+j1 1240 1440 1300 1405 65 s q
+j1 1275 1272 1355 1215 55 d
+j1 1440 1185 1515 1150 50 s
+j1 1195 1110 1258 1075 45 d
+j1 965 1225 1040 1180 60 d
+j1 765 1175 845 1130 38 s
+j1 895 1158 920 1135 45 s
+j1 960 780 1050 745 40 s
+j1 1005 805 1105 990 38 s x
+j1 1110 1005 1185 965 50 d
+j1 1095 1055 1205 995 20 s q
+j1 1235 910 1272 968 40 s
+j1 1330 1052 1418 1002 72 d
+j1 1385 910 1440 880 45 s
+j1 1455 960 1550 905 62 d public house
+j1 850 560 888 610 45 d
+j1 895 620 922 660 42 d
+j1 945 475 980 532 45 s
+j1 783 437 823 497 40 d
+j1 672 578 735 548 42 d
+j1 440 597 503 553 32 s
+j1 690 265 740 350 38 s
+j1 1130 365 1165 425 28 s
+j1 1125 300 1190 255 45 s
+j1 1030 175 1070 235 40 s
+j1 825 210 885 180 58 d
+j1 500 230 548 200 45 s
+j1 568 185 620 155 45 s
+j1 480 90 525 155 32 s
+j1 650 140 778 75 45 d
+j2 70 925 105 975 35 s
+j2 20 920 100 880 70 d
+j2 145 848 262 785 50 d
+j2 278 715 308 772 48 s
+j2 350 675 375 715 42 s
+j2 375 805 392 840 30 s
+j2 430 635 462 678 45 s
+j2 500 595 532 635 45 s
+j2 578 545 605 588 42 s
+j2 665 517 712 492 28 s
+j2 768 495 895 425 62 d
+j2 885 320 930 400 38 d
+j2 1070 275 1140 250 50 s
+j2 1215 405 1250 470 32 s
+j2 1318 605 1350 660 45 s
+j2 1140 695 1230 655 25 s q
+j2 690 338 865 245 48 d
+j2 520 292 585 262 42 s
+j2 445 338 500 308 50 s
+j2 213 470 272 435 60 d
+j2 295 425 350 398 55 s
+j2 380 385 418 355 55 s
+j2 90 437 145 412 42 s
+j2 10 490 55 460 80 d
+j2 125 145 210 118 28 s
+j2 1210 175 1258 145 45 s
+j2 1262 265 1300 318 40 s
+j2 1310 330 1345 390 75 s
+j2 1350 390 1385 448 50 s
+j2 1400 495 1470 460 25 s
+j2 1412 505 1470 590 32 s P2 p cottages, Baberton Avenue
+j2 1540 440 1595 535 45 d
+j2 1400 840 1500 795 85 d
+j2 378 1160 415 1255 42 s Rosebank Cottage
+j2 1038 1405 1180 1318 52 d shops
+j2 1180 1318 1240 1272 48 d
+j2 1240 1268 1302 1215 42 d Railway Inn
+j2 990 1315 1028 1370 30 s q
+j2 970 1290 1028 1255 25 s q
+j2 805 1518 962 1434 42 s Post Office row
+j2 965 1428 1015 1395 58 d
+j2 885 1385 915 1440 30 s q
+j2 668 1450 750 1590 45 s
+j2 1400 1138 1498 1075 45 d
+j2 1197 1020 1220 1065 25 s q
+j2 1490 1272 1568 1215 45 d
+j2 1180 1410 1215 1465 40 s
+j2 1285 1410 1360 1495 38 s
+j2 1135 1550 1205 1510 62 d
+j3 315 1090 355 1155 30 s
+j3 355 1170 425 1320 38 s P2
+j3 485 1415 560 1358 55 d
+j3 665 1105 710 1155 45 d
+j3 835 1045 895 1005 50 d
+j3 950 955 1015 905 62 d
+j3 895 945 925 925 35 s q
+j3 1090 885 1135 850 70 d
+j3 1215 755 1290 700 45 d
+j3 1190 670 1235 665 35 s
+j3 1320 670 1405 615 45 s
+j3 1388 515 1410 545 32 s q
+j3 1425 920 1497 875 50 d
+j3 1250 1030 1318 990 45 d
+j3 1088 1100 1118 1145 45 d
+j3 835 1295 870 1340 42 d
+j3 750 1435 855 1365 40 d
+j3 762 1305 800 1385 28 s
+j3 722 1500 800 1455 22 s q
+j3 610 1440 650 1510 45 d
+j4 328 1365 370 1420 58 d
+j4 420 1290 455 1335 85 d
+j4 532 1200 570 1262 55 d
+j4 612 1145 645 1190 42 d
+j4 668 1105 700 1148 75 d
+j4 790 1050 818 1085 35 s
+j4 855 1025 885 1065 70 d
+j4 400 1005 460 965 48 d
+j4 648 815 710 775 55 d
+j4 790 768 850 735 60 d
+j4 1340 512 1388 470 55 d
+j4 1432 432 1475 405 55 d
+j4 1085 555 1165 500 45 d
+j4 1040 385 1130 510 38 s
+j4 1325 912 1412 850 55 d
+j5 278 862 345 815 85 d
+j5 440 670 478 735 25 s q
+j5 588 538 655 508 65 d the Manse
+j5 935 235 1088 430 38 s
+j5 1110 335 1185 285 42 d
+j5 1240 460 1308 415 50 d
+'''
+def houses():
+    """[{r: four corners in z16 px, front edge first, t: 's'|'d', f: flags, n: note}]"""
+    import numpy as np,json,os; out=[]; R=np.concatenate([np.array(v['p']) for v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'roads.json'))).values()]); far=lambda p:np.hypot(*(R-p).T).min()
+    for l in T.strip().split('\n'):
+        v=l.split(); o=np.array(O[v[0]],float); a,b=[o+np.array(v[i:i+2],float)/8 for i in(1,3)]; d=float(v[5])/8; u=(b-a)/np.hypot(*(b-a)); n=np.array([u[1],-u[0]])
+        k=7; f=[]
+        while k<len(v) and (v[k] in('w','p','q','x','o') or (v[k][0]=='P' and v[k][1:].isdigit())): f.append(v[k]); k+=1
+        r=np.array([a,b,b+n*d,a+n*d]); r=r[[2,3,0,1]] if far((r[2]+r[3])/2)<far((a+b)/2) else r                      # the front is the side nearest a road
+        out.append(dict(r=r,t=v[6],f=f,n=' '.join(v[k:])))
+    return out

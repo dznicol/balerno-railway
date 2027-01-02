@@ -25,7 +25,10 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
   postcard; its plan is a guess), Kinleith's 280 ft chimney and the sixteen houses of
   old Woodhall Terrace (their plots are from modern mapping; the date of each house, and the design of the fronts and roofs,
   are guesswork).
-- **Invented.** Building heights, materials and colours, roof shapes, tree species, crops, people, the timetable and the
+- **Lanark Road, Currie to Juniper Green.** 169 houses and outbuildings drawn by eye from the map. Where the same house still
+  stands, its eaves and ridge come from the 2020-21 LiDAR survey; the rest are one or two storeys from records and photographs.
+  The East Currie cottages follow a postcard of about 1900, and the smithy row a photograph of 1902.
+- **Invented.** Other building heights, materials and colours, roof shapes, tree species, crops, people, the timetable and the
   camera work. Farther than about 450 m from the line buildings are plain blocks, and east of the map sheet the Old and New
   Towns are filled in by rule. The automatic reading of the maps makes some mistakes.
 
@@ -39,8 +42,8 @@ The film is code: a three.js scene generated from the maps, with no hand-built 3
 2. **Build the ground.** Modern elevation data is corrected to the heights printed on the map.
 3. **Build the scene.** Outlines become walls, pitched roofs and chimneys. The engine and buildings with a known look are
    modelled in code from photographs, a postcard and written local history.
-4. **Render.** 11,190 frames at 3840x2160, each averaged from eight exposures (89,520 renders). The film is split at camera
-   cuts into five parts, rendered one after another on the GPU of an M4 Pro MacBook Pro in about 55 minutes, then joined
+4. **Render.** 11,430 frames at 3840x2160, each averaged from eight exposures (91,440 renders). The film is split at camera
+   cuts into seven parts, rendered one after another on the GPU of an M4 Pro MacBook Pro in about 55 minutes, then joined
    without re-encoding. The sound is synthesised in code too.
 
 | In the scene | |
@@ -88,6 +91,7 @@ python3 river_map.py && python3 canal_map.py && python3 snap.py && python3 bldma
 (cd nls && python3 road_map.py)                           # Lanark Road and the village roads
 python3 prep.py                                          # alignment, levels, terrain
 cd nls && python3 train_b.py && python3 buildings_map.py && python3 fields.py && cd ..
+(cd nls && python3 lidar.py ../lidar && python3 heights.py ../lidar)   # eaves and ridges; or keep the houses.json in the repository
 python3 mesh_b.py && python3 export.py && python3 hills.py   # writes data/
 ```
 
@@ -97,6 +101,8 @@ The hand-read line, levels, weirs, yards and roads are in `pipeline/nls/trace.py
 
 - Map images reproduced with the permission of the [National Library of Scotland](https://maps.nls.uk/) (CC-BY). No map
   images are included here.
+- House heights, Currie to Juniper Green: LiDAR for Scotland Phase 5, Crown copyright Scottish Government, SEPA and Fugro (2021),
+  [Open Government Licence v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 - Terrain: [Mapzen / AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
 - Stone, slate, ground and sky photographs: [Poly Haven](https://polyhaven.com/) (CC0). Trees grown with
   [EZ-Tree](https://github.com/dgreenheck/ez-tree) (MIT). Built with [three.js](https://threejs.org/).

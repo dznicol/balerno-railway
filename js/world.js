@@ -289,18 +289,18 @@ export function wallMaterial(opts = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.92, color: 0xffffff, envMapIntensity: 0.9 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { tDet: { value: det }, uFloor: { value: opts.floor || 0 }, uKind: { value: opts.kind ?? -1 }, tAsh: { value: TX.ashlar.c }, nAsh: { value: TX.ashlar.n }, mAsh: { value: TX.ashlar.mean }, tRub: { value: TX.rubble.c }, nRub: { value: TX.rubble.n }, mRub: { value: TX.rubble.mean } });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nuniform float uKind; varying float vK, vSeed; varying vec4 vF; varying vec3 vWp, vWN2; ${poly ? 'attribute vec4 aA; attribute vec4 aC; varying vec3 vCol;' : 'attribute float aKind; varying vec3 vL, vSc, vON;'}`)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nuniform float uKind; varying float vK, vSeed, vLow; varying vec4 vF; varying vec3 vWp, vWN2; ${poly ? 'attribute vec4 aA; attribute vec4 aC; varying vec3 vCol;' : 'attribute float aKind; varying vec3 vL, vSc, vON;'}`)
       .replace('#include <begin_vertex>', poly ? `#include <begin_vertex>
-        vF = aA; vK = aC.x; vSeed = aC.y; vWp = position; vWN2 = normal;
+        vLow = aC.w; vF = aA; vK = aC.x; vSeed = aC.y; vWp = position; vWN2 = normal;
         float ci = aC.z; vCol = ci < 0.5 ? vec3(.62,.56,.45) : ci < 1.5 ? vec3(.55,.51,.44) : ci < 2.5 ? vec3(.47,.43,.37) : ci < 3.5 ? vec3(.41,.38,.34) : ci < 4.5 ? vec3(.66,.58,.46) : vec3(.52,.46,.40);`
       : `#include <begin_vertex>
         vec3 sc = vec3(1.0); mat4 mm = modelMatrix;
         #ifdef USE_INSTANCING
         sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); mm = modelMatrix * instanceMatrix;
         #endif
-        vSc = sc; vL = position*sc; vON = normal; vK = uKind >= 0.0 ? uKind : aKind; vWp = (mm * vec4(position,1.0)).xyz; vWN2 = normalize(mat3(mm) * (normal/sc)); vF = vec4(0.0); vSeed = floor(mod(mm[3].x*3.1 + mm[3].z*1.7, 256.0));`);
+        vSc = sc; vL = position*sc; vON = normal; vK = uKind >= 0.0 ? uKind : aKind; vWp = (mm * vec4(position,1.0)).xyz; vWN2 = normalize(mat3(mm) * (normal/sc)); vF = vec4(0.0); vLow = 0.0; vSeed = floor(mod(mm[3].x*3.1 + mm[3].z*1.7, 256.0));`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D tDet, tAsh, nAsh, tRub, nRub; uniform vec3 mAsh, mRub; uniform float uFloor; varying float vK, vSeed; varying vec4 vF; varying vec3 vWp, vWN2; ${poly ? 'varying vec3 vCol;' : 'varying vec3 vL, vSc, vON;'} vec3 sN;
+      uniform sampler2D tDet, tAsh, nAsh, tRub, nRub; uniform vec3 mAsh, mRub; uniform float uFloor; varying float vK, vSeed, vLow; varying vec4 vF; varying vec3 vWp, vWN2; ${poly ? 'varying vec3 vCol;' : 'varying vec3 vL, vSc, vON;'} vec3 sN;
       float h21(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float gl = 0.0, K = floor(vK + 0.5);
@@ -315,7 +315,7 @@ export function wallMaterial(opts = {}) {
         vec2 nt = (rubble ? texture2D(nRub, tu/2.6).xy : texture2D(nAsh, tu/2.3).xy)*2.0 - 1.0; if (harl) { st = vec3(0.93 + 0.14*n1); nt = vec2(0.0); }
         diffuseColor.rgb = base * mix(vec3(1.0), st, 0.85) * (0.88 + 0.24*n1); float relief = 0.8;
         if (side) {
-          float top = topH, flH = uFloor > 0.0 ? uFloor : (mill ? 3.1 : (ten ? 3.35 : 2.9)); float nf = max(1.0, floor(top/flH + 0.25)); flH = top/nf;
+          float top = topH, flH = uFloor > 0.0 ? uFloor : (mill ? 3.1 : (ten ? 3.35 : 2.9)); float nf = max(1.0, floor(top/flH + 0.25)); flH = top/nf; if (vLow > 0.5) { nf = max(1.0, floor(top/2.9 + 0.42)); flH = nf < 1.5 ? min(top, 3.0) : top/nf; }   // measured houses: cottage windows keep their size under a high wall head
           float eu = facadeLen*0.5 - abs(u);
           if (!harl && px < 0.25) { float row = floor(hgt/0.31); if (eu < (mod(row, 2.0) < 1.0 ? 0.5 : 0.3) && hgt > 0.4 && rubble) diffuseColor.rgb = base*1.12*(0.93 + 0.14*h21(vec2(row, vSeed))); }
           if (hgt < 0.45) diffuseColor.rgb *= harl ? 0.35 : 0.74;
@@ -334,7 +334,7 @@ export function wallMaterial(opts = {}) {
           float wx = abs(cu - 0.5);
           bool shop = ten && flr < 0.5 && facadeLen > 11.0 && h21(vec2(vSeed, 5.0)) > 0.35;
           bool door = !mill && !works && flr < 0.5 && !shop && facadeLen > 5.5 && mod(bi + floor(vSeed*0.1), 4.0) < 1.0;
-          bool blank = gable || facadeLen < 3.2 || (works && h21(vec2(bi, 7.0)) < 0.3);
+          bool blank = gable || flr > nf - 0.5 || facadeLen < 3.2 || (works && h21(vec2(bi, 7.0)) < 0.3);
           if (hgt > 0.3 && hgt < top - 0.42 && !blank) {
             vec3 marg = harl ? vec3(0.36,0.33,0.27) : base*1.2*(0.92+0.16*n1); float fine = smoothstep(0.10, 0.03, px);
             if (shop) {
