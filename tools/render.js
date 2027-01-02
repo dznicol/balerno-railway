@@ -36,7 +36,7 @@ const run = (a) => new Promise((ok, no) => spawn('ffmpeg', ['-y', '-loglevel', '
     await page.evaluate(u => __render.open(u), `ws://127.0.0.1:${server.address().port}`);
     const t0 = Date.now(); let last = t0;
     for (let i = f0; i <= f1; i += 10) {
-      await page.evaluate(async ([a, b, fps]) => { for (let i = a; i <= b; i++) { __render.frame(i, fps); await __render.send(); } }, [i, Math.min(f1, i + 9), FPS]);
+      await page.evaluate(async ([a, b, fps]) => { for (let i = a; i <= b; i++) { __render.frame(i, fps); if (document.querySelector('canvas').getContext('webgl2').isContextLost()) throw new Error('graphics context lost at frame ' + i); await __render.send(); } }, [i, Math.min(f1, i + 9), FPS]);
       if (Date.now() - last > 20000 || i + 9 >= f1) { last = Date.now(); const n = Math.min(f1, i + 9) - f0 + 1, r = n / ((last - t0) / 1000); console.log(`progress ${(100 * n / (f1 - f0 + 1)).toFixed(1)}%  frame ${i + 9}/${f1}  ${r.toFixed(2)} fps  ${Math.round((f1 - f0 + 1 - n) / r / 60)} min left`); }
     }
     const want = (f1 - f0 + 1) * W * H * 1.5; while (bytes < want) await new Promise(r => setTimeout(r, 50));

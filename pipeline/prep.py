@@ -350,6 +350,25 @@ for n_ in RD:
         if d_ < 14: zr = zr + (r_['z'][i_] - zr[0]) * np.exp(-rs_ / 35)
         elif d2 < 14: zr = zr + (r_['z'][i2] - zr[-1]) * np.exp(-(rs_[-1] - rs_) / 35)
     roads.append(dict(n=n_, P=P, z=zr, w=min(RD[n_]['w'], 11.5)))
+def meet(r_, end):                                                        # smoothing draws the ends in: run each lane on, in 4 m steps, until it reaches the road it joins
+    P, z = (r_['P'][::-1], r_['z'][::-1]) if end else (r_['P'], r_['z']); best = None
+    for q in roads:
+        if q is r_: continue
+        d = np.hypot(*(q['P'] - P[0]).T); i = int(d.argmin())
+        if best is None or d[i] < best[0]: best = (float(d[i]), q, i)
+    d, q, i = best
+    if not 1.0 < d < 19: return
+    tip = i in (0, len(q['P']) - 1); goal = q['P'][i]; u = P[0] - P[min(3, len(P) - 1)]; u = u / np.hypot(*u); stop = 0 if tip else (3.75 if q['n'] == 'lanark' else min(3.1, q['w'] / 2 - 1.1)) - 0.5
+    if not tip:                                                           # straight on if that reaches the other road soon, otherwise by the shortest way
+        ray = P[0] + u * np.arange(0, 22, .5)[:, None]; dr = cKDTree(q['P']).query(ray)[0]; k = int(dr.argmin())
+        if dr[k] < 2.5: goal = ray[k]
+    v = goal - P[0]; l = float(np.hypot(*v)); n = max(1, int(np.ceil((l - stop) / 4))) if l > stop else 0
+    if not n: return
+    st = l / n if tip else 4.0; add = P[0] + v / l * (np.arange(1, n + 1) * min(st, 4.0) if not tip else np.arange(1, n + 1) * st)[:, None]; zq = float(q['z'][i]); za = z[0] + (zq - 0.04 - z[0]) * np.minimum(1, np.arange(1, n + 1) * 4 / max(4, l - stop))
+    P2, z2 = np.concatenate([add[::-1], P]), np.concatenate([za[::-1], z]); r_['P'], r_['z'] = (P2[::-1], z2[::-1]) if end else (P2, z2); JOINS.append(dict(a=r_['n'], b=q['n'], at=[float(x) for x in add[-1]])); print('joined', r_['n'], 'to', q['n'], 'by', n * 4, 'm')
+JOINS = []
+for r_ in roads:
+    if r_['n'] != 'lanark': meet(r_, 0); meet(r_, 1)
 for r_ in roads[::-1]:
     c, d, i = bandq(r_['P'], 34); hw_ = r_['w'] / 2 + 0.9; z_ = r_['z'][i]; ex = np.maximum(d - hw_, 0); dt_, it_ = tT.query(G[c]); rd_, ri_ = tRv.query(G[c]); cur = Af[c]
     v = np.clip(cur, z_ - 0.07 - ex * 0.55, z_ - 0.07 + ex * 0.55); br_ = in_bridge(ts[it_])
@@ -408,5 +427,5 @@ def table(at, off, pts):      # a station road as metres right of the running li
     g = np.arange(np.ceil(s_[0] / 4) * 4, s_[-1], 4); return [[round(float(a), 1), round(float(b), 2)] for a, b in zip(g, np.interp(g, s_, lat))]
 terminus = dict(roads={k: table(*v) for k, v in TR.STATION.items()}, carriage=[table(*v) for v in TR.CARRIAGE])
 others = [[[round(float(p[0]), 1), round(float(z_), 2), round(float(p[1]), 1)] for p, z_ in zip(o, oz)] for o, oz in OT]
-json.dump(dict(weirs=weirs, road_bridges=rb, sidings=sid, depot=depot, terminus=terminus, others=others, stations=stations, bridges=bridges, greens=GREENS, spans=spans, burn=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(BURN, bz)], roads=[dict(n=r_['n'], w=r_['w'], p=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(r_['P'], r_['z'])]) for r_ in roads], TUN=TUN, CANAL_X=CANAL_X, S_JUNC=S_JUNC, L=L, MPP=MPP, W=W, H=H), open('stage2.json', 'w'))
+json.dump(dict(weirs=weirs, road_bridges=rb, sidings=sid, depot=depot, terminus=terminus, others=others, stations=stations, bridges=bridges, greens=GREENS, spans=spans, joins=JOINS, burn=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(BURN, bz)], roads=[dict(n=r_['n'], w=r_['w'], p=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(r_['P'], r_['z'])]) for r_ in roads], TUN=TUN, CANAL_X=CANAL_X, S_JUNC=S_JUNC, L=L, MPP=MPP, W=W, H=H), open('stage2.json', 'w'))
 print('done')

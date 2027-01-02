@@ -373,7 +373,7 @@ export function buildRailway(scene, D, path, renderer, bld) {
     crane.position.set(o.x, getH(o.x, o.z), o.z); crane.rotation.y = Math.atan2(o.tx, o.tz) + 1.2; crane.traverse(q => { if (q.isMesh) q.castShadow = true; }); scene.add(crane);
   }
   const coalM = new THREE.MeshStandardMaterial({ color: 0x1e1d1d, roughness: 1 });
-  for (let k = 0; k < 5; k++) { yp.at(100 + k * 20, 13.5, o); const c = new THREE.Mesh(new THREE.ConeGeometry(4, 2.2, 7), coalM); c.position.set(o.x, getH(o.x, o.z) + 0.9, o.z); c.scale.z = 0.6; c.receiveShadow = true; scene.add(c); }
+  for (let k = 0; k < 5; k++) { yp.at(100 + k * 20, 13.5, o); { let d = 1e9; const q = {}; for (let s = 800; s < 1100; s += 2) { path.at(s, 0, q); d = Math.min(d, Math.hypot(q.x - o.x, q.z - o.z)); } if (d < 11) continue; } const c = new THREE.Mesh(new THREE.ConeGeometry(4, 2.2, 7), coalM); c.position.set(o.x, getH(o.x, o.z) + 0.9, o.z); c.scale.z = 0.6; c.receiveShadow = true; scene.add(c); }
 
   // ---- Princes Street terminus: platforms, cab road and train shed from the 1901 plan
   const tf = ENDS, walkers = [], mp = mapper(D); {
@@ -669,7 +669,7 @@ export function buildRailway(scene, D, path, renderer, bld) {
 
   // ---- roads and village landmarks
   { const wx = (x) => (x / 4 + 192 - D.w / 2) * D.mpp; D.villages = [[2640, 3060], [3530, 4340], [5430, 5600], [4880, 5300]].map(v => v.map(wx)); }
-  out.roads = buildRoads(scene, D, path, bld, { add, stoneM, folk }); out.landmarks = buildLandmarks(scene, D, out.roads.lanes, { slateM, folk });
+  out.roads = buildRoads(scene, D, path, bld, { add, stoneM, folk, tracks }); out.landmarks = buildLandmarks(scene, D, out.roads.lanes, { slateM, folk });
 
   // ---- people
   const cap = (r, l, x, y, z, rx, rz) => new THREE.CapsuleGeometry(r, l, 3, 8).rotateX(rx).rotateZ(rz).translate(x, y, z), lat = (p, sz = 0.72) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), 14).scale(1, 1, sz), NI = (L) => mergeGeometries(L.map(g => g.index ? g.toNonIndexed() : g));
@@ -703,11 +703,11 @@ export function arches(path, s0, s1, wl, wr, bottom, span, mat, scene, topOff = 
     shape.moveTo(-chord / 2, 0); shape.lineTo(chord / 2, 0); shape.lineTo(chord / 2, H); shape.lineTo(-chord / 2, H); shape.lineTo(-chord / 2, 0);
     const spring = Math.max(0.5, H - r - 2.2);
     const hole = new THREE.Path();
-    if (flat) { const [rx, off] = flat, sy = Math.max(1.5, H - 5.0), ry = H - 0.75 - sy; hole.moveTo(off + rx, 0); hole.lineTo(off + rx, sy); hole.absellipse(off, sy, rx, ry, 0, Math.PI, false, 0); hole.lineTo(off - rx, 0); hole.lineTo(off + rx, 0); }     // wide segmental arch over two tracks
+    if (flat) { const [rx, off, sk] = flat, ry = sk === undefined ? H - 0.75 - Math.max(1.5, H - 5.0) : 1.5, sy = H - 0.7 - ry; hole.moveTo(off + rx, 0); hole.lineTo(off + rx, sy); hole.absellipse(off, sy, rx, ry, 0, Math.PI, false, 0); hole.lineTo(off - rx, 0); hole.lineTo(off + rx, 0); }     // wide segmental arch over two tracks
     else { hole.moveTo(r, 0); hole.lineTo(r, spring); hole.absarc(0, spring, r, 0, Math.PI, false); hole.lineTo(-r, 0); hole.lineTo(r, 0); }
     shape.holes.push(hole);
     const g = new THREE.ExtrudeGeometry(shape, { depth: wr - wl, bevelEnabled: false, curveSegments: 14 });
-    g.translate(0, 0, -(wr - wl) / 2);
+    g.translate(0, 0, -(wr - wl) / 2); if (flat && flat[2]) { const q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) + flat[2] * q.getZ(i)); g.computeVertexNormals(); }      // on the skew
     const me = new THREE.Mesh(g, mat);
     me.position.set((o.x + o2.x) / 2, bottom, (o.z + o2.z) / 2);
     me.rotation.y = Math.atan2(o2.x - o.x, o2.z - o.z) - Math.PI / 2;
