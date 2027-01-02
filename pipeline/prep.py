@@ -311,7 +311,7 @@ hw = np.where(s > S_JUNC - 80, 6.2, 3.4)
 sdv = (G[c] - T[i]); lat = sdv[:, 0] * -tan[i][:, 1] + sdv[:, 1] * tan[i][:, 0]     # + = right of travel
 for st in stations:
     k = np.abs(s - st['s']) < st['len'] / 2 + 12
-    if st['kind'] == 'branch': wside = np.where(lat * st['side'] > 0, 11.5, 3.4 if st['name'] != 'Currie' else 9.5)
+    if st['kind'] == 'branch': wside = np.where(lat * st['side'] > 0, 11.5, 9.5 if st['name'] in ('Currie', 'Balerno') else 3.4)
     elif st['kind'] == 'main': wside = 11.0
     else: wside = 12.0
     hw = np.where(k, np.maximum(hw, wside), hw)
@@ -335,6 +335,7 @@ RD = json.load(open('nls/roads.json'))
 FTS = dict(
  lanark=[((974.5,5617),583),((1085,5573),579),((1195,5549),562),((1286,5530),546),((1357,5550),540),((1422,5529),526),((1463,5508),520),((1496,5508),516),((1592,5503),509),((1679,5462),514),((1765,5420),512),((1820,5390),518),((1902,5346),518),((1985,5311),514),((2061,5277),509),((2139,5231),503),((2202,5182),499),((2299,5151),497),((2378,5109),498),((2455,5062),494),((2529,5012),491),((2640,4936),480),((2658,4924),475),((2735,4897),476),((2806,4887),478),((2886,4856),474),((2971,4821),466),((3041,4772),468),((3110,4718),468),((3190,4679),462),((3269,4638),458),((3349,4596),455),((3427,4555),452),((3494,4522),450),((3573,4486),448),((3656,4439),442),((3741,4387),437),((3839,4314),421),((3873,4288),418),((3941,4239),417),((4019,4185),415),((4101,4142),417),((4134,4116),426),((4204,4062),425),((4283,4006),424),((4375,3966),419),((4443,3935),416),((4496,3903),413),((4528,3880),414),((4585,3807),398),((4606,3762),384),((4622,3724),374),((4659,3692),359),((4733,3628),340),((4779,3588),331),((4850,3526),329),((4908,3444),332),((4935,3375),328),((4954,3331),318),((4979,3289),309),((5008,3197),289),((5053,3061),262),((5087,3026),252),((5140,2970),242),((5215,2908),248),((5286,2858),241),((5363,2796),230),((5405,2765),220),((5478,2731),206),((5535,2690),200),((5590,2658),201)],
  kirkgate=[((2747,4899),476),((2736,4935),457),((2739,4953),453.5),((2741,4970),452),((2742.5,4984),453),((2721,5020),476),((2741,5062),485),((2767,5093),501),((2818,5160),530),((2836,5178),539),((2865,5237),563),((2893,5300),594)],
+ mainstreet=[((1283,5747),523),((1275,5788),517),((1257.5,5876),526),((1299,5906.5),531),((1328,5937.5),538),((1333.3,5949.5),542),((1332.3,5987),554),((1329,6009),559),((1302,6121),577)],
  gillespie=[((4443,3936),416),((4937,3984),338),((4964,3971),335),((5013,3994),333),((5060,4003),331),((5110,4005),328),((5175,4001),322)])
 def near_s(P, p): return float(np.hypot(*(P - p).T).argmin())
 roads = []; lanz = None; road_cells = np.zeros(len(Af), bool); tT = cKDTree(T); tRv = cKDTree(R)
@@ -359,8 +360,13 @@ for r_ in roads:
     for q_ in range(1, k_ + 1):
         ix = np.where(l_ == q_)[0]
         if dq[ix].min() < 2.6: spans.append(dict(road=r_['n'], s0=float(ix[0] * 4), s1=float(ix[-1] * 4), water=float(wl[iq[ix[0]]]))); print('road over river', r_['n'], ix[0] * 4, ix[-1] * 4)
+# the Bavelaw Burn at Balerno: a narrow bed cut in, always falling towards the river
+BURN = resample(smooth(catmull(mos2w([(1434,6205),(1430,6175),(1425,6145),(1422,6125),(1417,6110),(1409,6094),(1403,6082),(1395,6070),(1382,6056),(1372,6040),(1364,6025),(1360,6013),(1363,6006),(1375,6000),(1395,5991),(1412,5982),(1427,5972),(1433,5960),(1434,5945),(1434.5,5925),(1431,5908),(1422,5892),(1410,5886),(1399,5880),(1394.8,5873),(1394.8,5862),(1396,5848),(1393.2,5833.5),(1389,5819.7),(1388.3,5806),(1386.3,5787),(1385,5775),(1384,5765)]), 10), 3), 4)[0]
+bz = nd.gaussian_filter1d(nd.minimum_filter1d(nd.map_coordinates(Af.reshape(H2, W2), [BURN[:, 1] / M2 + H2 / 2, BURN[:, 0] / M2 + W2 / 2], order=1), 9), 5); rw_ = float(wl[tRv.query(BURN[-1])[1]]); bz = np.maximum(np.minimum.accumulate(bz) - 0.5, rw_ + 0.05); k_ = len(bz); bz = bz + (rw_ + 0.1 - bz[-1]) * np.clip((np.arange(k_) - k_ + 30) / 30, 0, 1); bz = np.minimum.accumulate(bz)
+c, d, i = bandq(BURN, 16); z_ = bz[i]; ex = np.maximum(d - 2.6, 0); Af[c] = np.where(road_cells[c] & (d > 3), Af[c], np.where(d < 2.6, np.minimum(Af[c], z_ - 0.6), np.minimum(Af[c], z_ - 0.3 + ex * 0.6)))
+r_ = next(q for q in roads if q['n'] == 'mallenydrive'); dq, iq = cKDTree(BURN).query(r_['P']); j_ = int(dq.argmin()); spans.append(dict(road='mallenydrive', s0=float(j_ * 4 - 4), s1=float(j_ * 4 + 4), water=float(bz[iq[j_]]))); print('burn', round(float(bz[0]), 1), round(float(bz[-1]), 1), 'bridge at', j_ * 4, 'deck', round(float(r_['z'][j_]), 1))
 # bowling greens: level lawns
-GREENS = [dict(name='Juniper Green', p=(4226, 4019), a=-19.5, size=36, ft=427), dict(name='Currie', p=(2434.5, 5164.5), a=7, size=36, ft=None), dict(name='Slateford', p=(5515, 2658), a=-38, size=35, ft=None)]
+GREENS = [dict(name='Juniper Green', p=(4226, 4019), a=-19.5, size=36, ft=427), dict(name='Currie', p=(2434.5, 5164.5), a=7, size=36, ft=None), dict(name='Slateford', p=(5515, 2658), a=-38, size=35, ft=None), dict(name='Balerno', p=(1328, 5861), a=-11, size=36, ft=None)]
 for g_ in GREENS:
     q = mos2w([g_['p']])[0]; d = np.hypot(*(G - q).T); c = np.where(d < 60)[0]; z_ = g_['ft'] * 0.3048 if g_['ft'] else float(np.median(Af[c][d[c] < 18])); a_ = math.radians(g_['a']); rel = G[c] - q
     e_ = np.maximum(np.abs(rel[:, 0] * math.cos(a_) + rel[:, 1] * math.sin(a_)), np.abs(-rel[:, 0] * math.sin(a_) + rel[:, 1] * math.cos(a_))) - g_['size'] / 2 - 2; ex = np.maximum(e_, 0)
@@ -402,5 +408,5 @@ def table(at, off, pts):      # a station road as metres right of the running li
     g = np.arange(np.ceil(s_[0] / 4) * 4, s_[-1], 4); return [[round(float(a), 1), round(float(b), 2)] for a, b in zip(g, np.interp(g, s_, lat))]
 terminus = dict(roads={k: table(*v) for k, v in TR.STATION.items()}, carriage=[table(*v) for v in TR.CARRIAGE])
 others = [[[round(float(p[0]), 1), round(float(z_), 2), round(float(p[1]), 1)] for p, z_ in zip(o, oz)] for o, oz in OT]
-json.dump(dict(weirs=weirs, road_bridges=rb, sidings=sid, depot=depot, terminus=terminus, others=others, stations=stations, bridges=bridges, greens=GREENS, spans=spans, roads=[dict(n=r_['n'], w=r_['w'], p=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(r_['P'], r_['z'])]) for r_ in roads], TUN=TUN, CANAL_X=CANAL_X, S_JUNC=S_JUNC, L=L, MPP=MPP, W=W, H=H), open('stage2.json', 'w'))
+json.dump(dict(weirs=weirs, road_bridges=rb, sidings=sid, depot=depot, terminus=terminus, others=others, stations=stations, bridges=bridges, greens=GREENS, spans=spans, burn=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(BURN, bz)], roads=[dict(n=r_['n'], w=r_['w'], p=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(r_['P'], r_['z'])]) for r_ in roads], TUN=TUN, CANAL_X=CANAL_X, S_JUNC=S_JUNC, L=L, MPP=MPP, W=W, H=H), open('stage2.json', 'w'))
 print('done')

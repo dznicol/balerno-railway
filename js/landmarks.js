@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getH, surfaceMat, gableGeo } from './world.js';
+import { buildBalerno } from './balerno.js';
 
 export function buildLandmarks(scene, D, lanes, ctx) {
   const { slateM, folk } = ctx, K = D.mpp / 4, w = (x, y) => [(x / 4 + 192 - D.w / 2) * D.mpp, (y / 4 + 128 - D.h / 2) * D.mpp];
@@ -58,6 +59,7 @@ export function buildLandmarks(scene, D, lanes, ctx) {
   // ---- Woodhall Terrace, sixteen houses: bays and steps to the street, and flat roofs railed with wrought iron
   const ash = surfaceMat('ashlar', [178, 158, 122], 1.7, { soot: 0.18, grain: 0.35 }), rub = surfaceMat('rubble', [142, 128, 104], 2.2, { soot: 0.5 }), WT = lanes.woodhallterrace, o = {}, rails = [], mid = [];
   const sash = (G, x, y, z, ry, wd, h) => { mesh(box(wd, h, 0.05), glass, G, x, y + h / 2, z, ry); for (const [a, b, c2, d2] of [[0, h / 2, wd, 0.07], [0, 0.04, wd, 0.08], [0, h - 0.04, wd, 0.08]]) mesh(box(c2, d2, 0.1), frame, G, x + a, y + b, z, ry); for (const e of [-0.5, 0, 0.5]) { const q = mesh(box(e ? 0.08 : 0.04, h, 0.09), frame, G, x + Math.cos(ry) * e * wd, y + h / 2, z - Math.sin(ry) * e * wd, ry); q.castShadow = false; } };
+  buildBalerno(scene, D, { w, mesh, box, sash, win, church, grey, buff, slateM, glass, frame, iron, lead, pot, doorM, folk });
   const rail = (ax, ay, az, bx, bz, h, gap = 0.16) => rails.push([ax, ay, az, bx, bz, h, gap]);
   D.terrace.forEach((Q, hi) => {
     const cx = (Q[0][0] + Q[1][0] + Q[2][0] + Q[3][0]) / 4, cz = (Q[0][1] + Q[1][1] + Q[2][1] + Q[3][1]) / 4; let bs = 0, bd = 1e9; for (let s = 0; s < WT.path.len; s += 1) { WT.path.at(s, 0, o); const d = Math.hypot(o.x - cx, o.z - cz); if (d < bd) { bd = d; bs = s; } } WT.path.at(bs, 0, o);

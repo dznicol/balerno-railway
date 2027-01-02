@@ -317,8 +317,8 @@ export function buildRailway(scene, D, path, renderer, bld) {
       platform(s0, s1, near, side);
       if (S.name === 'Juniper Green') { stationHouse(S.s + 4, nz + side * 9.3, 27, -side); railFence([[S.s - 13, side * 12.5], [S.s - 34, side * 17], [S.s - 62, side * 24]]); railFence([[S.s - 40, -side * 5.2], [S.s + 40, -side * 5.2]]); }
       else if (S.name === 'Colinton') stationHouse(S.s + 4, nz + side * 9.3, 20, -side);
-      else building(S.s + (S.name === 'Balerno' ? -6 : 4), nz + side * 9.0, S.name === 'Currie' ? 24 : 17, 5.2, 3.7, { canopy: 2.4, face: -side, wall: timberM, wood: true });
-      if (S.name === 'Balerno') { building(S.s + 24, 21, 11, 8.5, 6.2, { face: -1 }); building(S.s + 31, 25, 7, 7, 5, { face: -1 }); }   // the station master's house
+      else building(S.s + (S.name === 'Balerno' ? -15 : 4), nz + side * 9.0, S.name === 'Currie' ? 24 : S.name === 'Balerno' ? 20 : 17, 5.2, 3.7, { canopy: 2.4, face: -side, wall: timberM, wood: true });
+      if (S.name === 'Balerno') { building(S.s + 22, 17.6, 14.5, 7.5, 6.0, { face: -1 }); building(S.s + 17, 23.6, 5, 6, 4.2, { face: -1 }); building(S.s + 27, 23.2, 4.5, 5, 3.4, { face: -1 }); }   // the station master's house
       if (two) {                                         // second platform with a shelter, and the footbridge
         platform(s0, s1, () => 0, 1); building(S.s - 8, 7.2, 9, 3, 2.9, { face: -1, wall: timberM, wood: true }); people(s0 + 10, s1 - 10, 4, 5, 77);
         const fbM = new THREE.MeshStandardMaterial({ color: 0x5d6a55, roughness: 0.7, metalness: 0.2 }), fb = new THREE.Group(); path.at(S.s + 32, -2, o); const sp = new THREE.Mesh(new THREE.BoxGeometry(13, 0.25, 2.0), oxideM); sp.position.y = 5.4; fb.add(sp);

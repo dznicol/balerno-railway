@@ -78,7 +78,7 @@ put(dR<ww+1.2,(66,60,46)); put((dR>=ww+1.2)&(dR<ww+3.5),(92,90,56),.6); put(dC<6
 Image.fromarray(np.clip(alb,0,255).astype(np.uint8)).save(f'{OUT}/albedo.jpg',quality=88)
 sp=np.zeros((AH,AW,3),np.float32); sp[...,0]=cinder|road|((dC>=7)&(dC<9.4)); sp[...,1]=streets*1.; sp[...,2]=wood*1.; sp=cv2.GaussianBlur(sp,(0,0),.7); Image.fromarray((sp*255).astype(np.uint8)).save(f'{OUT}/splat.png',optimize=True)
 # ---- trees: [x,z,height,species]; species 0-1 oak 2-4 ash/sycamore/beech 5 spruce 6 pine 7 shrub
-bl=cv2.dilate(bld.astype(np.uint8),E(3))>0; okT=~bl&(dT>5.5)&(dR>ww+1)&(dC>8.5)&(dM>9)&~land&(dY>16)&~((dT<hw+4))&~way&(dW>6.6)&~lawn&(dTe>17)
+bl=cv2.dilate(bld.astype(np.uint8),E(3))>0; dBu=dto(np.array(J['burn'])[:,[0,2]],0); okT=~bl&(dBu>4)&(dT>5.5)&(dR>ww+1)&(dC>8.5)&(dM>9)&~land&(dY>16)&~((dT<hw+4))&~way&(dW>6.6)&~lawn&(dTe>17)
 tr=[]; add=lambda x,z,h,k:tr.append((x,z,h,k))
 def at(x,z): return min(AH-1,max(0,int(z/M+AH/2))),min(AW-1,max(0,int(x/M+AW/2)))
 def bro(): return int(rng.choice([0,1,2,3,4],p=[.2,.2,.22,.2,.18]))
@@ -120,10 +120,10 @@ for k_ in range(9000):
 json.dump(fb,open(f'{OUT}/far.json','w'),separators=(',',':')); print('far blocks',len(fb))
 yz=Z['yz']; r2=lambda v:round(float(v),2)
 # mill stacks only at the paper mills and works that needed steam
-ch=[(3222,4800,85,3.3),(3128,4822,30,1.6),(3660,4500,32,1.7),(4365,4092,28,1.5),(4886,4160,33,1.7),(5128,3392,34,1.7),(5425,2570,36,1.8),(6170,1120,46,2.2),(6095,2020,34,1.8),(6975,1090,48,2.3),(7090,1100,42,2.1),(7180,1010,38,2.0),(6350,1590,36,1.9),(5225,3885,26,1.4)]
+ch=[(3222,4800,85,3.3),(3128,4822,30,1.6),(3660,4500,32,1.7),(4365,4092,28,1.5),(4886,4160,33,1.7),(5128,3392,34,1.7),(5425,2570,36,1.8),(6170,1120,46,2.2),(6095,2020,34,1.8),(6975,1090,48,2.3),(7090,1100,42,2.1),(7180,1010,38,2.0),(6350,1590,36,1.9),(5225,3885,26,1.4),(1373.7,6117,38,1.8)]
 sc=dict(mpp=MPP,mpp_h=M,w=W,h=H,track=[[r2(p[0]),round(float(y),3),r2(p[1])] for p,y in zip(T[::2],Z['prof'][::2])],track_step=4.0,length=J['L'],river=[[round(float(p[0]),1),r2(l),round(float(p[1]),1),round(float(a),1)] for p,l,a in zip(R[::2],Z['wl'][::2],Z['rwidth'][::2])],
  canal=[[round(float(p[0]),1),round(float(p[1]),1)] for p in C[::2]],canal_level=r2(Z['CL']),mainwest=[[round(float(p[0]),1),r2(y),round(float(p[1]),1)] for p,y in zip(MW[::2],Z['mwz'][::2])],yard=[[r2(p[0]),r2(y),r2(p[1])] for p,y in zip(Y[::2],yz[::2])],
- stations=J['stations'],bridges=J['bridges'],road_bridges=J['road_bridges'],weirs=J['weirs'],sidings=J['sidings'],depot=J['depot'],terminus=J['terminus'],others=J['others'],tunnel=TUN,junction=S_J,canal_cross=J['CANAL_X'],castle=[r2(v) for v in cs],school=w([(2626.3,4918.8),(2610.4,4929.8),(2616.8,4939.0),(2632.7,4928.0)]).round(2).tolist(),westmill_siding=w([(4966,4003),(4950,4022),(4933,4047),(4917,4076),(4898,4098),(4882,4117),(4868,4136)]).round(2).tolist(),lanes=J['roads'],spans=J['spans'],greens=J['greens'],terrace=[w(q).round(2).tolist() for q in TERR],mills=[],
+ stations=J['stations'],bridges=J['bridges'],road_bridges=J['road_bridges'],weirs=J['weirs'],sidings=J['sidings'],depot=J['depot'],terminus=J['terminus'],others=J['others'],tunnel=TUN,junction=S_J,canal_cross=J['CANAL_X'],castle=[r2(v) for v in cs],school=w([(2626.3,4918.8),(2610.4,4929.8),(2616.8,4939.0),(2632.7,4928.0)]).round(2).tolist(),westmill_siding=w([(4966,4003),(4950,4022),(4933,4047),(4917,4076),(4898,4098),(4882,4117),(4868,4136)]).round(2).tolist(),lanes=J['roads'],spans=J['spans'],burn=J['burn'],greens=J['greens'],terrace=[w(q).round(2).tolist() for q in TERR],mills=[],
  chimneys=[[*[round(float(v),1) for v in w([(x,y)])[0]],h_,r_] for x,y,h_,r_ in ch],roads=dict(princes=w([(7462,448),(7590,397),(7900,262)]).tolist(),lothian=w([(7462,448),(7490,593),(7505,800),(7525,1010)]).tolist()),
  landmarks=dict(stmary=w([(7040,590)])[0].tolist(),stcuthbert=w([(7605,480)])[0].tolist(),stjohn=w([(7498,441)])[0].tolist(),currie_kirk=w([(2762,5018)])[0].tolist(),colinton_kirk=w([(5120,3868)])[0].tolist(),craiglockhart_hydro=W_(55.9190,-3.2385).tolist()))
 sc['aprons']=json.load(open('nls/aprons.json'))                                      # house fronts that stand open to the footway

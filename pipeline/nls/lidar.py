@@ -15,7 +15,7 @@ def sample(L,xs,ys,bare=False):                                            # hei
 if __name__=='__main__':
     import rasterio; from rasterio.windows import from_bounds,Window
     d=sys.argv[1]; os.makedirs(d,exist_ok=True); os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR')
-    AREAS=dict(lanark=((2590,3960,4360,5090),('NT16NE','NT26NW')),balerno=((920,5050,2470,5950),('NT16NE',)),colinton=((4580,3300,5320,4220),('NT26NW',)),slateford=((5040,2430,5720,3170),('NT27SW',)))
+    AREAS=dict(lanark=((2590,3960,4360,5090),('NT16NE','NT26NW')),balerno=((920,5050,2470,5950),('NT16NE',)),village=((1040,5880,1740,6260),('NT16NE',)),lodge=((930,5930,1060,6090),('NT16NE',)),colinton=((4580,3300,5320,4220),('NT26NW',)),slateford=((5040,2430,5720,3170),('NT27SW',)))
     for a,(q,tiles) in AREAS.items():
         c=[osgb(x,y) for x in q[::2] for y in q[1::2]]; b=(min(p[0] for p in c),min(p[1] for p in c),max(p[0] for p in c),max(p[1] for p in c))
         for tile in tiles:

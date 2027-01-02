@@ -1,9 +1,9 @@
 """Houses of Balerno, Currie, Juniper Green, Colinton and Slateford, drawn by eye off the zoom-18 map. One line each: front edge A-B and depth, in pixels of
-an 8x view (origin below); depth is to the left of A->B. Heights come from the Scottish public sector LiDAR (phase 5, 50 cm) where the house
+an 8x view (origin below; lines marked v are in map units already); depth is to the left of A->B. Heights come from the Scottish public sector LiDAR (phase 5, 50 cm) where the house
 still stands (see heights.py), otherwise s = single storey, d = two storeys. Extra letters: w limewashed, p pantiled, P<n> porches, o with open posts, q outhouse, x ignore the LiDAR (rebuilt or hidden), W white all round, m mill, e<h> eaves h metres."""
 O=dict(c1=(2600,4790),c2=(2780,4750),c3=(2960,4660),j1=(3490,4300),j2=(3630,4190),j3=(3780,4130),j4=(3930,4060),j5=(4120,3970),
  b1=(930,5460),b2=(1130,5460),b3=(1130,5650),b4=(1330,5460),b5=(1330,5650),b6=(1510,5380),b7=(2030,5170),o1=(4690,3960),o2=(4860,3920),o3=(5030,3860),o4=(5030,3700),o5=(4780,4070),o6=(5010,3310),
- s1=(5100,2980),s2=(5150,2800),s3=(5200,2620),s4=(5380,2540),s5=(5300,2440),i1=(4250,3900))
+ s1=(5100,2980),s2=(5150,2800),s3=(5200,2620),s4=(5380,2540),s5=(5300,2440),i1=(4250,3900),v=(0,0))
 T='''
 c1 440 1025 640 978 55 s P2 200-204 Lanark Road West: smiddy and cottages, 1902 photograph
 c1 548 775 632 945 48 s
@@ -189,7 +189,7 @@ b3 1275 775 1302 785 32 s q x
 b4 395 825 465 795 75 d station villas
 b5 1325 1345 1445 1395 35 s q
 b5 1318 1382 1292 1505 40 s q
-b5 1265 1555 1428 1548 58 d Malleny House
+b5 1265 1555 1428 1548 58 s x q Malleny steading
 b6 880 388 945 468 57 d Newmills House
 b6 865 455 905 420 45 s
 b6 768 545 920 815 38 s q
@@ -362,12 +362,80 @@ i1 525 930 577 902 85 d Curriemuirend Inn
 i1 580 880 650 838 48 s
 i1 665 830 735 805 50 d
 i1 785 770 832 745 45 s
+v 1258.5 5891.8 1266.6 5898.4 -8 d hall beside the church, Balerno
+v 1272 5899.5 1279.5 5904 -6.5 d
+v 1211.5 5897.5 1222.5 5903 -5 d manse
+v 1194.5 5912.5 1203 5907.5 -9 d double villa, Johnsburn Road
+v 1182 5921.9 1187.5 5917.8 -9 d
+v 1156 5939.4 1163.8 5934.4 -8 d
+v 1125 5956.3 1132.3 5950.8 -8.5 d
+v 1269.8 5858.8 1276.9 5860.9 8 d x schoolmaster's house, 1877
+v 1300.5 5892 1306.3 5891 8 s x e3.8 reading room
+v 1301.5 5908.8 1312 5921 -5.2 s x Main Street, west side
+v 1313 5921.8 1322 5934.5 -6 d
+v 1322.1 5934.8 1325.4 5941.3 -7 d 24-28 Main Street
+v 1325.6 5941.6 1328.6 5947.6 -11 d 32 Main Street, gable to the street
+v 1329.4 5949.5 1331.8 5963 -7 d
+v 1331.5 5963.3 1331 5971 -5.5 s 34 Main Street
+v 1330.5 5973 1328.7 5987 -6.8 d
+v 1328.3 5994.5 1325.7 6006.8 -6.5 d x
+v 1324.3 6008 1322 6022.8 -5.3 s x
+v 1311 5965.5 1319 5961 -6 s x
+v 1276.8 5923.2 1289.5 5953.5 -4 s x q long range behind Main Street
+v 1291 5928 1296.5 5926 -11 s x
+v 1304 5927.8 1309 5936 -4.2 s x q
+v 1261.5 5921 1268 5916 3 s x q
+v 1325.5 5928.7 1331 5935.5 8 d x Main Street, east side
+v 1335 5932.5 1346 5925 5 s x
+v 1346 5923.5 1353.3 5918.5 6 s x q e4 St Mungo's church and school, 1869
+v 1334 5939.5 1336.5 5946.3 6 d
+v 1342 5945 1350 5943.3 4.3 s x
+v 1351.2 5943.5 1362.8 5940 5 s x
+v 1337.2 5951.5 1339 5959 6.5 d
+v 1339 5960.5 1341.5 5975.5 5.5 d
+v 1336.8 5980 1353.5 5976 3.4 d
+v 1345 5952.8 1352 5950.5 3.8 s x
+v 1355.5 5951.8 1375.5 5948.3 5 s x
+v 1336.5 5994.8 1360 5984 4.5 s x row at the top of the lane
+v 1361 5984 1394 5968 4.8 s x
+v 1394 5980.5 1400.5 5975.5 5 s x
+v 1333 5995.5 1332.3 6005 4.5 s x
+v 1330.5 6026.5 1334.3 6028.2 6 s x
+v 1346 5891 1357 5888.2 -6.5 s 14 Ladycroft
+v 1354.5 5900 1362 5896.8 -3.5 s x p Ladycroft cottage
+v 1363 5880 1371 5894.8 4 s x
+v 1375 5892 1387.8 5884 3.5 s x
+v 1364 5929 1373.5 5922.5 4.2 s x
+v 1368 5937 1375.8 5928.5 2.6 s x q
+v 1378 5933 1382 5928 -4.7 s x
+v 1419 5949 1427 5938 -9 d m e5.5 saw mill
+v 1396 5931 1407 5939 -5 s x q
+v 1395.5 5958.5 1404.5 5948 -5 s x q
+v 1393.5 5925 1396.5 5920 -5 s x q
+v 1401.8 5918.5 1415 5924 2.8 s x q
+v 1335 6051.5 1366.5 6088.5 -6.5 d m e7 Balerno Bank Mill
+v 1335 6051.5 1366.5 6088.5 5.6 d m e6 Balerno Bank Mill
+v 1339.3 6047.9 1370.8 6084.9 5.6 d m e6 Balerno Bank Mill
+v 1343.5 6044.2 1375 6081.2 5.8 d m e6 Balerno Bank Mill
+v 1377 6074.5 1396 6090 -7 d m e6.5 Balerno Bank Mill
+v 1372.6 6079.9 1391 6095 -7 d m e6.5 Balerno Bank Mill
+v 1368 6085.4 1397.5 6108.5 -7 d m e6.5 Balerno Bank Mill
+v 1363.8 6090.8 1391 6113 -7 d m e6.5 Balerno Bank Mill
+v 1324 6080.8 1357.5 6092 -5 d m e6 Balerno Bank Mill
+v 1322.4 6085.5 1355.9 6096.7 -5 d m e6 Balerno Bank Mill
+v 1320.8 6090.2 1354.3 6101.4 -5 d m e6 Balerno Bank Mill
+v 1392 6116 1400 6109.2 -14.5 d m e8 Balerno Bank Mill
+v 1366 6124 1371 6118.5 -5 s m e5
+v 986.5 6017.5 996.3 6009.2 6.8 d x e4.9 Balerno Lodge, rear wing
+v 985 6019 988.7 6023.7 5 s x q e4.4 Balerno Lodge
+v 1003 6051.5 1013 6044.5 -5 s x q farm by Balerno Lodge
+v 1004.5 6054 1017.5 6070 4.5 s x q
 '''
 def houses():
     """[{r: four corners in z16 px, front edge first, t: 's'|'d', f: flags, n: note}]"""
     import numpy as np,json,os; out=[]; R=np.concatenate([np.array(v['p']) for v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'roads.json'))).values()]); far=lambda p:np.hypot(*(R-p).T).min()
     for l in T.strip().split('\n'):
-        v=l.split(); o=np.array(O[v[0]],float); a,b=[o+np.array(v[i:i+2],float)/8 for i in(1,3)]; d=float(v[5])/8; u=(b-a)/np.hypot(*(b-a)); n=np.array([u[1],-u[0]])
+        v=l.split(); K=1 if v[0]=='v' else 8; o=np.array(O[v[0]],float); a,b=[o+np.array(v[i:i+2],float)/K for i in(1,3)]; d=float(v[5])/K; u=(b-a)/np.hypot(*(b-a)); n=np.array([u[1],-u[0]])
         k=7; f=[]
         while k<len(v) and (v[k] in('w','p','q','x','o','W','m') or (v[k][0]=='e' and v[k][1:].replace('.','').isdigit()) or (v[k][0]=='P' and v[k][1:].isdigit())): f.append(v[k]); k+=1
         r=np.array([a,b,b+n*d,a+n*d]); r=r[[2,3,0,1]] if far((r[2]+r[3])/2)<far((a+b)/2) else r                      # the front is the side nearest a road

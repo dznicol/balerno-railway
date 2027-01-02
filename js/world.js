@@ -196,6 +196,7 @@ export function makeWater(scene, data, envMap) {
   const rpts = R.map(r => [r[0], r[2]]);
   const rm = new THREE.Mesh(ribbon(rpts, i => R[i][3] + 7, i => R[i][1]), river);
   rm.receiveShadow = true; scene.add(rm);
+  if (data.burn) { const B = data.burn, bm = new THREE.Mesh(ribbon(B.map(r => [r[0], r[2]]), () => 6.4, i => B[i][1]), river); bm.receiveShadow = true; scene.add(bm); }      // the Bavelaw Burn
   const C = data.canal;
   const cm = new THREE.Mesh(ribbon(C, () => 12.8, () => data.canal_level - 0.25), canal);
   cm.receiveShadow = true; scene.add(cm);

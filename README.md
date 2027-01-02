@@ -11,7 +11,7 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
 
 - **From the maps.** The Ordnance Survey 25-inch sheets of c.1892-1905, read at 0.33 m a pixel: the railway's exact line
   (snapped to the printed rails), stations, the 150-yard tunnel, bridges, sidings and yards, the Water of Leith and its
-  weirs, the Union Canal, 2,047 building outlines near the line, field boundaries, roads, woods and trees. The rail
+  weirs, the Union Canal, 2,110 building outlines near the line, field boundaries, roads, woods and trees. The rail
   level comes from the spot heights and benchmarks printed beside the line, and modern elevation data is corrected to them.
 - **From written history and photographs.** The engine is a McIntosh 104 class 'Balerno tank' (1899, 4 ft 6 in wheels), its
   details taken from photographs of the preserved sister type No. 419; six four-wheeled carriages; the timber station at Currie;
@@ -25,11 +25,15 @@ It runs in the browser (three.js), with chapters, three cameras (cinematic, foot
   postcard; its plan is a guess), Kinleith's 280 ft chimney and the sixteen houses of
   old Woodhall Terrace (their plots are from modern mapping; the date of each house, and the design of the fronts and roofs,
   are guesswork).
-- **Village houses.** 357 houses, mills and outbuildings in Balerno, Currie, Juniper Green, Colinton and Slateford drawn by eye
-  from the map. For about 180 that still stand, the eaves and ridge come from the 2020-21 LiDAR survey. The rest, which include
+- **Village houses.** 425 houses, mills and outbuildings in Balerno, Currie, Juniper Green, Colinton and Slateford drawn by eye
+  from the map. For about 195 that still stand, the eaves and ridge come from the 2020-21 LiDAR survey. The rest, which include
   most of old Balerno station and Slateford, are one or two storeys from records and photographs, and the mills are estimates.
   The East Currie cottages follow a postcard of about 1900, the smithy row a photograph of 1902, Slateford's terraces a postcard
   of Longstone, and Boag's Mill a photograph of about 1900.
+- **Balerno village.** Main Street, Ladycroft, Balerno Bank Mill and the Bavelaw Burn come from the same map. Malleny House, its
+  doocot and yews, Balerno Lodge, the church of 1884 and the school of 1877 are modelled one by one in `js/balerno.js` from their
+  listing descriptions, the council's conservation area appraisal and the LiDAR survey. The school's details and the mill's
+  heights are guesses.
 - **Invented.** Other building heights, materials and colours, roof shapes, tree species, crops, people, the timetable and the
   camera work. Farther than about 450 m from the line buildings are plain blocks, and east of the map sheet the Old and New
   Towns are filled in by rule. The automatic reading of the maps makes some mistakes.
@@ -44,15 +48,15 @@ The film is code: a three.js scene generated from the maps, with no hand-built 3
 2. **Build the ground.** Modern elevation data is corrected to the heights printed on the map.
 3. **Build the scene.** Outlines become walls, pitched roofs and chimneys. The engine and buildings with a known look are
    modelled in code from photographs, a postcard and written local history.
-4. **Render.** 11,850 frames at 3840x2160, each averaged from eight exposures (94,800 renders). The film is split at camera
+4. **Render.** 12,990 frames at 3840x2160, each averaged from eight exposures (103,920 renders). The film is split at camera
    cuts into seven parts, rendered one after another on the GPU of an M4 Pro MacBook Pro in about 55 minutes, then joined
    without re-encoding. The sound is synthesised in code too.
 
 | In the scene | |
 |---|---|
 | Railway in the film | 12.6 km |
-| Detailed buildings near the line | 2,047 |
-| Simpler buildings farther off | 7,654 (about 5,400 of them filled in by rule, east of the map sheet) |
+| Detailed buildings near the line | 2,110 |
+| Simpler buildings farther off | 7,513 (about 5,400 of them filled in by rule, east of the map sheet) |
 | Trees | about 52,000 |
 | Bushes and hedge plants | about 250,000 |
 | Weirs on the Water of Leith | 15 |

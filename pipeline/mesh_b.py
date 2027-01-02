@@ -69,7 +69,7 @@ def offroad(B):                                                            # not
             if g.is_empty or g.area<36 or g.area<0.12*full.area: continue
             g=g.simplify(0.5); yield wi(np.array(g.exterior.coords)[:-1]).tolist(),[wi(np.array(i.coords)[:-1]).tolist() for i in g.interiors]
 B=[b for b in B if not (Polygon(b[0]).buffer(0).distance(Point(2640,4946))<1 and Polygon(b[0]).buffer(0).area>200)]+[[[[2631.5,4947],[2642.5,4936.5],[2646,4941],[2635.5,4951.5]],[]]]
-HS=json.load(open('nls/houses.json')); HU=unary_union([Polygon(w(h['r'])).buffer(0.3) for h in HS]); FALSE=[Point(p) for p in w([(2999,4811),(2643,4952)])]; mark=None
+HS=json.load(open('nls/houses.json')); HU=unary_union([Polygon(w(h['r'])).buffer(0.3) for h in HS]); FALSE=[Point(p) for p in w([(2999,4811),(2643,4952),(1425.5,5867.7),(1430.3,5855.2),(1421,5882),(1436,5881.7),(1287,5880),(1284,5873),(1292,5887),(1240.6,5902.5),(1000.9,6011.6),(1413,5840),(1409,5836),(1417,5846),(1273,5884)])]; mark=None
 def undo():                                                                # take back a building that houses.json replaces
     global nv,nr,mark
     if mark is None: return
