@@ -151,9 +151,13 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   const sAt = (x, y) => { const [a, b] = mw(x, y); let bd = 1e18, bs = 0; for (let q = 0; q < L; q += 4) { const p = P(q), d = (p.x - a) ** 2 + (p.z - b) ** 2; if (d < bd) { bd = d; bs = q; } } return bs; };
   const go_ = (a, b, c, e) => { const A = X(...a), B = X(...b), C = X(...c), E_ = X(...(e || c)); return (u) => { const k = u * u * (3 - 2 * u) * 0.6 + u * 0.4; return [A.clone().lerp(B, k), C.clone().lerp(E_, k)]; }; };   // a slow move between two camera positions
   const LR = [1440, 5516, 2, 'Lanark Road', ''];
+  // a flight through several points, given along the line: [distance, metres to the platform side, height above the rails]
+  const fly = (pos, tgt) => { const c = (l) => new THREE.CatmullRomCurve3(l.map(([ss, off, h]) => V(P(ss, off), h)), false, 'centripetal'), A = c(pos), B = c(tgt); return (u) => { const k = u * u * (3 - 2 * u) * 0.5 + u * 0.5; return [A.getPoint(k), B.getPoint(k)]; }; };
   const shots = [
-    { sim: 0, d: 25, name: 'Balerno', fn: go_([1318, 5610, 62], [1392, 5566, 17], [1440, 5490, 4], [1480, 5508, 2]), tags: [[1424, 5488, 9, 'Balerno Station', ''], [1560, 5513, 3, 'Lanark Road', '']], tagAt: 13,
-      cap: ['Summer 1905', 'Balerno', 'Lanark Road climbs over the line at the end of the platform. The branch opened in 1874 to serve the mills along the Water of Leith, and passengers soon followed.'] },
+    { sim: -14, d: 18, name: 'Balerno', fn: fly([[715, -34, 36], [775, -10, 24], [832, 2.5, 12.5], [866, 3.5, 7.5], [889, 4.6, 4.3]], [[850, 4, 2], [872, 4, 2], [896, 1.5, 2], [914, 0.5, 2.6]]), tags: [],
+      cap: ['Summer 1905', 'Balerno Station', 'The Edinburgh train waits at the platform. The branch opened in 1874 to serve the mills along the Water of Leith, and passengers soon followed.'] },
+    { sim: 4, d: 21, fn: go_([1318, 5610, 62], [1392, 5566, 17], [1408, 5462, 4], [1480, 5508, 2]), tags: [[1424, 5488, 9, 'Balerno Station', ''], [1390, 5433, 12, 'To Ravelrig', 'goods trains ran on to the main line'], [1560, 5513, 3, 'Lanark Road', '']], tagAt: 1.2,
+      cap: ['Balerno', 'Under way', 'Lanark Road climbs over the line at the end of the platform, with the goods yard on the far side.'] },
     { m: [1560, 5536], d: 11, fn: go_([1520, 5578, 30], [1560, 5566, 19], [1630, 5500, 3]), tags: [[1603, 5503, 13, 'Newmills', 'corn mill']] },
     { m: [2101, 5320], d: 10, fn: go_([2066, 5306, 40], [2112, 5296, 30], [2200, 5206, 4]), tags: [[2203, 5216, 16, 'Balerno Mill', '']] },
     { m: [2340, 5226], d: 11, name: 'Currie', fn: go_([2352, 5238, 24], [2378, 5214, 13], [2446, 5166, 2]), tags: [[2434, 5165, 3, 'Currie Bowling Green', 'the club still plays here']],
@@ -212,7 +216,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   const tourer = new Tourer(scene, rail.roads.lanes.lanark); { const q = shots.find(v => v.cap && v.cap[1] === 'Villas and front gardens'), l = rail.roads.lanes.lanark, [cx, cz] = mw(3914, 4257.5); let b = 1e9, sc = 0; l.p.forEach((v, i) => { const d = Math.hypot(v[0] - cx, v[2] - cz); if (d < b) { b = d; sc = i * 4; } }); tourer.plan(q.sim0, sc + 92, 4.6, -1); }
   const trees = new Trees(scene, new Float32Array(kept), kinds, [], SUN);
 
-  const captions = shots.filter(q => q.cap).map(q => ({ t0: q.t0 + (q.t0 ? 0.7 : 7.9), len: Math.min(11, q.d - 1.6), when: q.cap[0], title: q.cap[1], text: q.cap[2], right: !!q.cap[3] }));
+  const captions = shots.filter(q => q.cap).map(q => ({ t0: q.t0 + (q.t0 ? 0.7 : 7.9), len: Math.min(11, q.d - (q.t0 ? 1.6 : 8.8)), when: q.cap[0], title: q.cap[1], text: q.cap[2], right: !!q.cap[3] }));
   const chapters = shots.filter(s => s.name).map(s => ({ name: s.name, t: s.t0 }));
 
   // ---- UI
@@ -259,7 +263,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   // after a cut, run the smoke for a while unseen so that it is already hanging in the air
   let lastShot = 0; const preroll = (simT) => {
     smoke.clear(); lastChuff = null; const keep = []; let lb = null;
-    for (let q = Math.max(0, simT - 11); q < simT; q += 0.1) { const [s, v] = stateAt(q), p = P(s - 2), b = Math.floor(s / (0.686 * Math.PI / 2)), eff = THREE.MathUtils.clamp(1.1 - v / 26, 0.35, 1) * (path.slope(s) < -0.005 ? 0.6 : 1), tun = s > TUN[0] && s < TUN[1] + 2; if (lb !== null && !tun) for (let k = 0; k < Math.min(3, b - lb); k++) for (let j = 0; j < 3; j++) smoke.emit(p.x, p.y + 4, p.z, p.tx * v * 0.25 + (Math.random() - 0.5) * 1.5, 4 + eff * 7 + Math.random() * 2, p.tz * v * 0.25 + (Math.random() - 0.5) * 1.5, { size0: 0.9, size1: 7 + eff * 7, life: 4 + eff * 4, alpha: 0.45 + eff * 0.2, shade: 0.55 + Math.random() * 0.3, ceil: 1e9 }); lb = b;
+    for (let q = simT - 11; q < simT; q += 0.1) { const [s, v] = stateAt(q), p = P(s - 2), b = Math.floor(s / (0.686 * Math.PI / 2)), eff = THREE.MathUtils.clamp(1.1 - v / 26, 0.35, 1) * (path.slope(s) < -0.005 ? 0.6 : 1), tun = s > TUN[0] && s < TUN[1] + 2; if (lb !== null && !tun) for (let k = 0; k < Math.min(3, b - lb); k++) for (let j = 0; j < 3; j++) smoke.emit(p.x, p.y + 4, p.z, p.tx * v * 0.25 + (Math.random() - 0.5) * 1.5, 4 + eff * 7 + Math.random() * 2, p.tz * v * 0.25 + (Math.random() - 0.5) * 1.5, { size0: 0.9, size1: 7 + eff * 7, life: 4 + eff * 4, alpha: 0.45 + eff * 0.2, shade: 0.55 + Math.random() * 0.3, ceil: 1e9 }); lb = b;
       if (Math.round(q * 10) % 4 === 0) { const [cs, cv] = [P(s), 3200]; rail.chimneys.forEach(c => { if (Math.hypot(c.x - cs.x, c.z - cs.z) < cv) smoke.emit(c.x, c.y + 0.5, c.z, 0.5, 1.6, 0, { size0: 2, size1: 26, life: 16, alpha: 0.28, shade: 0.35 }); }); } smoke.update(0.1); }
   };
   let inside = 0, subK = 0, shot0 = 0; const EXPO = 0.92;

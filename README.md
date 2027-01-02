@@ -44,7 +44,7 @@ The film is code: a three.js scene generated from the maps, with no hand-built 3
 2. **Build the ground.** Modern elevation data is corrected to the heights printed on the map.
 3. **Build the scene.** Outlines become walls, pitched roofs and chimneys. The engine and buildings with a known look are
    modelled in code from photographs, a postcard and written local history.
-4. **Render.** 11,430 frames at 3840x2160, each averaged from eight exposures (91,440 renders). The film is split at camera
+4. **Render.** 11,850 frames at 3840x2160, each averaged from eight exposures (94,800 renders). The film is split at camera
    cuts into seven parts, rendered one after another on the GPU of an M4 Pro MacBook Pro in about 55 minutes, then joined
    without re-encoding. The sound is synthesised in code too.
 
