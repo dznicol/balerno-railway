@@ -559,16 +559,34 @@ export function buildRailway(scene, D, path, renderer, bld) {
     path.at(rb.s, 0, o); const tY = o.y, cx = o.x, cz = o.z;
     if (rb.s > L - 700) {                              // Grove Street and Morrison Street: girders over six roads and more
       const [dx, dz] = rb.dir, cr = Math.abs(dx * o.rx + dz * o.rz), w_ = rb.w, gy_ = [-1, 1].map(k => getH(cx + dx * k * 30, cz + dz * k * 30)), dY = Math.max(5.6, Math.min(7.5, Math.max(...gy_) - tY)), sg = dx * o.rx + dz * o.rz > 0 ? 1 : -1, a = -15.5 / cr, b = 12 / cr, g = [], st_ = [], bx = (l, h, d, x, y, z) => new THREE.BoxGeometry(l, h, d).translate(x, y, z), mk = (G, m) => { const me = new THREE.Mesh(mergeGeometries(G), m); me.position.set(cx, tY, cz); me.rotation.y = -Math.atan2(dz * sg, dx * sg); me.castShadow = me.receiveShadow = true; scene.add(me); };
-      const ln = b - a, c = (a + b) / 2; g.push(bx(ln, 0.5, w_, c, dY - 0.4, 0)); for (const z of [-1, 1]) { g.push(bx(ln, 1.9, 0.35, c, dY + 0.3, z * w_ / 2), bx(ln, 0.14, 0.7, c, dY + 1.28, z * w_ / 2)); for (let x = a; x < b; x += 1.9) g.push(bx(0.12, 1.8, 0.62, x, dY + 0.3, z * w_ / 2)); for (const q_ of [-5.5, 5.47]) g.push(bx(0.3, dY, 0.3, q_ / cr, dY / 2 - 0.2, z * (w_ / 2 - 0.6))); }
+      rb.deckY = tY + dY - 0.1; rb.half = 15; rb.gap = [0, 0, 14]; const ln = b - a, c = (a + b) / 2; g.push(bx(ln, 0.5, w_, c, dY - 0.4, 0)); for (const z of [-1, 1]) { g.push(bx(ln, 1.9, 0.35, c, dY + 0.3, z * w_ / 2), bx(ln, 0.14, 0.7, c, dY + 1.28, z * w_ / 2)); for (let x = a; x < b; x += 1.9) g.push(bx(0.12, 1.8, 0.62, x, dY + 0.3, z * w_ / 2)); for (const q_ of [-5.5, 5.47]) g.push(bx(0.3, dY, 0.3, q_ / cr, dY / 2 - 0.2, z * (w_ / 2 - 0.6))); }
       mk(g, frameM); for (const [x, e] of [[a, -1], [b, 1]]) { st_.push(bx(9, dY + 1.2, w_ + 0.6, x + e * 4.5, (dY + 1.2) / 2 - 1.4, 0)); for (const z of [-1, 1]) st_.push(bx(9, 1.3, 0.5, x + e * 4.5, dY + 0.45, z * w_ / 2)); } mk(st_, stoneM); add(sweep(new Path([[cx - dx * 40, 0, cz - dz * 40], [cx + dx * 40, 0, cz + dz * 40]], 80), 80 / 2 - 24, 80 / 2 + 24, 3, [[-w_ / 2 + 0.3, 0], [w_ / 2 - 0.3, 0]], () => 0, { yFn: () => tY + dY - 0.1 }), surfaceMat('setts', [112, 106, 98], 1.9, { side: THREE.DoubleSide, soot: 0.35 }), false); return;
     }
-    const [dx, dz] = rb.dir, half = rb.s > J ? 13 : 11, bw = (rb.w || 8) / 2;
+    const [dx, dz] = rb.dir, bw = (rb.w || 8) / 2, across = dx * o.rx + dz * o.rz, skewed = rb.s > J && Math.abs(across) < 0.85;
+    const sk = skewed ? (o.tx * dx + o.tz * dz) / (o.tz * dx - o.tx * dz) : undefined, mid = 1.82 / across, rx = 5.4 / Math.abs(across), half = skewed ? rx + Math.abs(mid) + bw * Math.abs(sk) + 4 : rb.s > J ? 13 : 11;   // Dundee Street crosses at a sharp angle
     let gy = 0; for (const k of [-1, 1]) gy = Math.max(gy, getH(cx + dx * half * k, cz + dz * half * k));
     const deckY = Math.max(Math.min(gy, tY + 8.5), tY + 6.6);
+    rb.deckY = deckY + 0.05; rb.half = half; rb.gap = skewed ? [mid, sk, rx + 1] : [1.5, 0, 9.4];   // the opening on each face: middle, slant, half-width
     const rp = new Path([[cx - dx * half, deckY, cz - dz * half], [cx + dx * half, deckY, cz + dz * half]], 2 * half);
-    arches(rp, 1, 2 * half - 1, -bw, bw, tY - 1.2, 2 * half - 2, stoneM, scene, -0.2, rb.s > J ? [8.6, 1.5] : [4.6, 0.6]);
+    arches(rp, 1, 2 * half - 1, -bw, bw, tY - 1.2, 2 * half - 2, stoneM, scene, -0.2, skewed ? [rx, mid, sk] : rb.s > J ? [8.6, 1.5] : [4.6, 0.6]);
     for (const c of [-bw - 0.2, bw + 0.2]) add(sweep(rp, 0, 2 * half, 2, [[c - 0.3, -0.3], [c - 0.3, 1.1], [c + 0.3, 1.1], [c + 0.3, -0.3]]), stoneM);
     add(sweep(rp, 0, 2 * half, 2, [[-bw, -0.25], [-bw, 0.05], [bw, 0.05], [bw, -0.25]]), new THREE.MeshStandardMaterial({ color: 0x8f8470, roughness: 1 }), false);
+  });
+
+  // the streets over the main line in Edinburgh: level with each bridge, then falling to the ground between stone walls
+  (D.streets || []).forEach(q => {
+    const rb = D.road_bridges.find(b => b.name === q.name), sp = new Path(q.p.map(([x, z]) => [x, 0, z]), 4), w = rb.w / 2 - 0.15, deck = rb.deckY; let bd = 1e9, c0 = 0; path.at(rb.s, 0, o); const C = { x: o.x, z: o.z }, v = {};
+    for (let s = 0; s < sp.len; s++) { sp.at(s, 0, v); const d = Math.hypot(v.x - C.x, v.z - C.z); if (d < bd) { bd = d; c0 = s; } }
+    const n = Math.floor(sp.len / 2), G = [], Y = []; for (let i = 0; i <= n; i++) { G.push(Math.max(...[-w, 0, w].map(c => { sp.at(i * 2, c, v); return getH(v.x, v.z); })) + 0.1); }
+    for (let i = 0; i <= n; i++) { const d = Math.max(0, Math.abs(i * 2 - c0) - rb.half), on = d === 0; Y.push(on ? deck + 0.07 : Math.max(G[i], deck + 0.07 - d / 13)); }
+    for (let k = 0; k < 6; k++) for (let i = 1; i < n; i++) if (Math.abs(i * 2 - c0) > rb.half + 2) Y[i] = Math.max(G[i], (Y[i - 1] + 2 * Y[i] + Y[i + 1]) / 4);
+    const yF = (s) => { const f = Math.min(n - 0.001, s / 2), i = Math.floor(f); return Y[i] + (Y[i + 1] - Y[i]) * (f - i); }, sides = surfaceMat('rubble', [134, 122, 100], 2.2, { side: THREE.DoubleSide, soot: 0.7 }), pav = surfaceMat('ashlar', [150, 142, 126], 2.4, { side: THREE.DoubleSide, soot: 0.5 }), pw = Math.min(2.2, w * 0.3);
+    add(sweep(sp, 0, n * 2, 2, [[-w + pw, 0], [w - pw, 0]], () => 0, { yFn: yF }), surfaceMat('setts', [112, 106, 98], 1.9, { side: THREE.DoubleSide, soot: 0.35 }), false);
+    for (const k of [-1, 1]) { const e = [k * w, k * (w - pw)].sort((a, b) => a - b); add(sweep(sp, 0, n * 2, 2, k < 0 ? [[e[0], 0.13], [e[1], 0.13], [e[1], -0.05]] : [[e[0], -0.05], [e[0], 0.13], [e[1], 0.13]], () => 0, { yFn: yF }), pav, false); }
+    // walls, with a parapet wherever the street stands clear of the ground
+    for (const k of [-1, 1]) { let a = null; const flush = (b) => { if (a !== null && b - a >= 2) for (const u of [0, 0.4]) add(sweep(sp, a * 2, b * 2, 2, [[k * (w + u), -1], [k * (w + u), 1.05]], () => 0, { yFn: (s, l) => { const top = yF(s); return l === undefined ? top : top; } }), sides); if (a !== null && b - a >= 2) { add(sweep(sp, a * 2, b * 2, 2, [[k * (w - 0.06), 1.05], [k * (w + 0.46), 1.05]], () => 0, { yFn: yF }), pav);
+          const P = [], I = []; for (let i = a; i <= b; i++) { sp.at(i * 2, k * (w + 0.4), v); P.push(v.x, Y[i], v.z, v.x, Math.min(Y[i], getH(v.x, v.z)) - 1, v.z); if (i > a) { const q0 = (i - a - 1) * 2; I.push(q0, q0 + 1, q0 + 2, q0 + 2, q0 + 1, q0 + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I); g.computeVertexNormals(); add(g, sides); } a = null; };
+      for (let i = 0; i <= n; i++) { sp.at(i * 2, k * (w + 0.4), v); const high = Y[i] - getH(v.x, v.z) > 0.7 && Math.abs(i * 2 - c0 - rb.gap[0] - rb.gap[1] * k * rb.w / 2) > rb.gap[2]; if (high && a === null) a = i; else if (!high) flush(i); } flush(n); }
   });
 
   // ---- Colinton tunnel: a coursed stone lining, and a dressed arch between wing walls at each mouth

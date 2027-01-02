@@ -6,11 +6,14 @@ import { noiseCanvas, normalFromHeight, tex, stoneCanvas } from './textures.js';
 export const W = {};   // shared world state: heights, dims, helpers
 
 export function initHeights(img, scene) {
-  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
-  const d = g.getImageData(0, 0, img.width, img.height).data;
   const n = img.width * img.height, h = new Float32Array(n);
-  for (let i = 0; i < n; i++) h[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 50;
+  if (img.v) for (let i = 0; i < n; i++) h[i] = img.v[i] / 50;
+  else {
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height).data;
+    for (let i = 0; i < n; i++) h[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 50;
+  }
   Object.assign(W, { h, gw: img.width, gh: img.height, mpp: scene.mpp_h });
   W.x0 = -W.gw / 2 * W.mpp; W.z0 = -W.gh / 2 * W.mpp;
   W.sizeX = W.gw * W.mpp; W.sizeZ = W.gh * W.mpp;
@@ -229,18 +232,21 @@ const VERT = (dir) => `
 const FRAG = `varying vec2 vU; varying vec3 vAz; varying vec2 vEl;
   vec2 cell(float a, float e) { vec2 u = clamp(vU, 0.004, 0.996); return vec2((a + u.x)/8.0, 1.0 - (e + 1.0 - u.y)/4.0); }`;
 export class Trees {
-  constructor(scene, data, kinds, clear, sunDir, info) {
+  constructor(scene, data, kinds, clear, sunDir, info, cell = 0) {   // cell: cut each kind into areas this wide, so that those out of sight are skipped
     const SPEC = ['oak1', 'oak2', 'ash1', 'ash2', 'beech', 'spruce', 'spruce', 'ash2', 'grass', 'nettle'];
     const by = SPEC.map(() => []); this.info = info;
     for (let i = 0; i < data.length; i += 4) { const x = data[i], z = data[i + 1]; if (clear.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < r * r)) continue; by[data[i + 3]].push(i); }
     const quad = new THREE.PlaneGeometry(1, 1), rnd = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
     this.sun = { value: sunDir }; this.meshes = [];
-    by.forEach((L, k) => {
+    const parts = []; by.forEach((L, k) => { if (!cell) return parts.push([L, k]); const m = new Map(); for (const i of L) { const q = Math.floor(data[i] / cell) + ',' + Math.floor(data[i + 1] / cell); (m.get(q) || m.set(q, []).get(q)).push(i); } for (const l of m.values()) parts.push([l, k]); });
+    const mats = [];
+    parts.forEach(([L, k]) => {
       if (!L.length) return; const K = kinds[SPEC[k]], n = L.length, P = new Float32Array(n * 4), Q = new Float32Array(n * 4);
       L.sort((a, b) => Math.floor(data[a] / 600) - Math.floor(data[b] / 600) || data[a + 1] - data[b + 1]);
       L.forEach((i, j) => { const x = data[i], z = data[i + 1]; P.set([x, getH(x, z) - (k === 7 ? data[i + 2] * 0.30 : k > 7 ? 0.04 : 0.25), z, data[i + 2]], j * 4); Q.set([rnd(i, 1) * 6.283, 0.78 + 0.44 * rnd(i, 2), rnd(i, 3), 0], j * 4); });
       const g = new THREE.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('normal', quad.attributes.normal); g.setAttribute('uv', quad.attributes.uv);
       g.setAttribute('aP', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('aQ', new THREE.InstancedBufferAttribute(Q, 4)); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+      if (cell) { const b = new THREE.Box3(), v = new THREE.Vector3(); for (let j = 0; j < n; j++) b.expandByPoint(v.fromArray(P, j * 4)); b.getBoundingSphere(g.boundingSphere); g.boundingSphere.radius += 40; }
       const U = { tC: { value: K.c }, tN: { value: K.n }, uD: { value: K.D }, uH: { value: K.h }, uCy: { value: K.cy }, uSun: this.sun, uSmall: { value: k > 7 ? 1 : 0 } };
       const base = k === 5 ? [0.62, 0.86, 0.72] : k === 6 ? [0.9, 1.0, 0.86] : k === 7 ? [1.15, 1.12, 0.8] : k === 8 ? [2.6, 2.5, 1.5] : k === 9 ? [2.2, 2.3, 1.3] : [1.0, 1.0, 1.0];
       const head = 'attribute vec4 aP, aQ; uniform float uD, uH, uCy; varying vec3 vAz; varying vec2 vEl, vU;';
@@ -266,14 +272,14 @@ export class Trees {
             float back = pow(clamp(dot(-vV, uSun)*0.5 + 0.5, 0.0, 1.0), 3.0); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.05, 0.45) * back * 0.55 * leafSun;
             reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(vec3(0.16,0.17,0.10), vec3(0.34,0.42,0.55), wN.y*0.5 + 0.5) * 0.62;   // skylight`);
       };
-      const mesh = new THREE.Mesh(g, m); mesh.castShadow = k < 8; mesh.receiveShadow = true; mesh.frustumCulled = false;
+      const mesh = new THREE.Mesh(g, mats[k]?.[0] || m); mesh.castShadow = k < 8; mesh.receiveShadow = true; mesh.frustumCulled = !!cell; if (k > 7) mesh.userData.low = true;
       const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
       dm.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${head} uniform vec3 uSun;`).replace('#include <begin_vertex>', `${VERT('uSun')}\nvec3 transformed = wP;`);
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tC; ${FRAG}`).replace('#include <map_fragment>', 'if (texture2D(tC, cell(vAz.x, vEl.x)).a < 0.35) discard;');
       };
-      mesh.customDepthMaterial = dm; scene.add(mesh); this.meshes.push(mesh);
+      mats[k] = mats[k] || [m, dm]; mesh.customDepthMaterial = mats[k][1]; scene.add(mesh); this.meshes.push(mesh);
     });
   }
   update() {}

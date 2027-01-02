@@ -162,7 +162,6 @@ stations = [
     dict(name='Colinton', s=sm(5012, 3942), len=100, side=-1, kind='branch'),
     dict(name='Slateford', s=sS, len=150, side=0, kind='main'),
     dict(name='Merchiston', s=sM, len=150, side=0, kind='main'),
-    dict(name='Dalry Road', s=sD, len=150, side=0, kind='main'),
     dict(name='Princes Street', s=L - 170, len=300, side=0, kind='terminus'),
 ]
 # level the line through platforms
@@ -410,6 +409,9 @@ rb = [dict(s=sLB, dir=u((1430, 5525), (1500, 5498)), w=9, name='Lanark Road, Bal
       dict(s=sm(6387, 1818), dir=u((6370, 1800), (6400, 1832)), w=8, name='Shandon Place'), dict(s=sm(6515, 1645), dir=u((6500, 1640), (6545, 1690)), w=12, name='Harrison Road'),
       dict(s=sm(6795, 1276), dir=u((6740, 1290), (6850, 1285)), w=12, name='Dundee Street'), dict(s=sm(7225, 880), dir=u((7205, 850), (7235, 925)), w=11, name='Grove Street'),
       dict(s=sm(7299, 797), dir=u((7265, 780), (7340, 805)), w=22, name='Morrison Street')]
+from streets import cross
+STREETS = cross(T, lambda x, y: mos2w(np.array([[x, y]], float))[0], 2.0)
+for q_ in STREETS: next(b_ for b_ in rb if b_['name'] == q_['name']).update(s=q_['s'], dir=q_['dir'], w=q_['w'])
 for b_, nm in zip(rb[:3], ('lanark', 'lanark', 'gillespie')): b_.update(road=nm, deck=deck(nm, b_['s']), dir=rdir(nm, b_['s'])); print('over', b_['name'], 'clear', round(b_['deck'] - float(prof[int(b_['s'] / 2)]), 2), 'm')
 sid = [[[round(float(a_), 1), round(float(b_), 1)] for a_, b_ in resample(smooth(catmull(mos2w(p), 12), 5), 6)[0]] for p in TR.SIDINGS]
 # every siding starts on the line it leaves: a tangent lead-in on that line, then the traced points
@@ -427,5 +429,5 @@ def table(at, off, pts):      # a station road as metres right of the running li
     g = np.arange(np.ceil(s_[0] / 4) * 4, s_[-1], 4); return [[round(float(a), 1), round(float(b), 2)] for a, b in zip(g, np.interp(g, s_, lat))]
 terminus = dict(roads={k: table(*v) for k, v in TR.STATION.items()}, carriage=[table(*v) for v in TR.CARRIAGE])
 others = [[[round(float(p[0]), 1), round(float(z_), 2), round(float(p[1]), 1)] for p, z_ in zip(o, oz)] for o, oz in OT]
-json.dump(dict(weirs=weirs, road_bridges=rb, sidings=sid, depot=depot, terminus=terminus, others=others, stations=stations, bridges=bridges, greens=GREENS, spans=spans, joins=JOINS, burn=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(BURN, bz)], roads=[dict(n=r_['n'], w=r_['w'], p=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(r_['P'], r_['z'])]) for r_ in roads], TUN=TUN, CANAL_X=CANAL_X, S_JUNC=S_JUNC, L=L, MPP=MPP, W=W, H=H), open('stage2.json', 'w'))
+json.dump(dict(streets=[dict(name=q_['name'], w=q_['w'], p=q_['p']) for q_ in STREETS], weirs=weirs, road_bridges=rb, sidings=sid, depot=depot, terminus=terminus, others=others, stations=stations, bridges=bridges, greens=GREENS, spans=spans, joins=JOINS, burn=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(BURN, bz)], roads=[dict(n=r_['n'], w=r_['w'], p=[[round(float(a), 2), round(float(h), 2), round(float(b), 2)] for (a, b), h in zip(r_['P'], r_['z'])]) for r_ in roads], TUN=TUN, CANAL_X=CANAL_X, S_JUNC=S_JUNC, L=L, MPP=MPP, W=W, H=H), open('stage2.json', 'w'))
 print('done')

@@ -5,7 +5,7 @@ tank engine and short carriages from Balerno station and goods yard down the Wat
 Juniper Green and Colinton, through Colinton tunnel and the Dell, under Lanark Road and the Union Canal at
 Redhall, over the Slateford viaduct and into Princes Street station, where the Caledonian Hotel stands today.
 
-It runs in the browser (three.js), with chapters, three cameras (cinematic, footplate, free) and synthesised sound.
+It runs in the browser (three.js), with chapters, four views (the film, the footplate, following the train, and flying anywhere) and synthesised sound.
 
 ## What is real and what is invented
 
@@ -71,6 +71,8 @@ Spotted a mistake? Please open an issue; corrections will go into later versions
 ```sh
 npm install
 npm run serve          # then open http://localhost:8765
+python3 tools/web.py   # makes web/, a packed copy (about 24 MB to load, 18 MB on a phone) for any static web host
+node tools/perf.js     # how fast the live page draws, place by place
 ```
 
 It needs a good graphics card; the page downloads about 70 MB.

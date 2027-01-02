@@ -416,7 +416,7 @@ scene = dict(
     river=[[round(p[0], 1), round(float(l), 2), round(p[1], 1), round(float(w_), 1)] for p, l, w_ in zip(R[::2], wl[::2], rwidth[::2])],
     canal=[[round(p[0], 1), round(p[1], 1)] for p in C[::2]], canal_level=round(CL, 2),
     mainwest=[[round(p[0], 1), round(float(y), 2), round(p[1], 1)] for p, y in zip(MW[::2], mwz[::2])],
-    road_bridges=J['road_bridges'], stations=stations, bridges=bridges, tunnel=TUN, junction=S_JUNC, canal_cross=J['CANAL_X'],
+    road_bridges=J['road_bridges'], streets=J['streets'], stations=stations, bridges=bridges, tunnel=TUN, junction=S_JUNC, canal_cross=J['CANAL_X'],
     yard=[[round(p[0], 2), round(float(y), 2), round(p[1], 2)] for p, y in zip(Z['Y'][::2], Z['yz'][::2])],
     mills=mills, chimneys=chimneys, roads=road_world,
     castle=[round(v, 1) for v in castle_c.tolist()],

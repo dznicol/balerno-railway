@@ -22,7 +22,7 @@ h1,h2,.serif{font-family:"IM Fell English",Georgia,serif;font-weight:400}
 .card p{color:var(--dim);margin:0 auto 22px;max-width:56ch}
 #bar{width:min(420px,80vw);height:6px;background:rgba(255,255,255,.12);margin:0 auto 10px;border-radius:3px;overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
-#status{font-size:14px;color:var(--dim);min-height:1.5em}
+#status{font-size:14px;color:var(--dim);min-height:1.5em;margin-bottom:10px}
 button{font:600 15px "Libre Franklin",sans-serif;color:var(--ink);background:rgba(20,22,26,.72);border:1px solid rgba(243,234,216,.28);border-radius:8px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
 button:hover{border-color:var(--gold)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -35,6 +35,13 @@ button[aria-pressed=true]{background:var(--blue);border-color:#6f93cc}
 #caption p{margin:6px 0 0;color:#efe6d2;font-size:16px;max-width:52ch}
 #hud{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:10px clamp(10px,2vw,22px) 14px;background:linear-gradient(0deg,rgba(8,9,11,.82),rgba(8,9,11,0));display:grid;gap:8px;opacity:0;transition:opacity .6s}
 #hud.on{opacity:1}
+#hud.on.quiet{opacity:0;pointer-events:none}
+#view{touch-action:none}
+#pad{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:210px;width:112px;height:112px;border-radius:50%;background:rgba(20,22,26,.45);border:1px solid rgba(243,234,216,.35);z-index:4;display:none;touch-action:none}
+#pad i{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:rgba(243,234,216,.55)}
+#flyhelp{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:3;font-size:14px;color:var(--ink);background:rgba(20,22,26,.6);border-radius:8px;padding:6px 14px;display:none;white-space:nowrap}
+body[data-view=fly] #flyhelp{display:block}
+@media (pointer:coarse){body[data-view=fly] #pad{display:block}body[data-view=fly] #flyhelp{display:none}}
 #row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #row .sp{flex:1}
 #tl{position:relative;height:34px}
@@ -45,9 +52,18 @@ button[aria-pressed=true]{background:var(--blue);border-color:#6f93cc}
 #chap button.cur{border-color:var(--gold);color:var(--gold)}
 #readout{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
 #about{position:fixed;inset:auto 12px 150px auto;max-width:min(430px,92vw);background:rgba(14,15,18,.94);border:1px solid rgba(243,234,216,.2);border-radius:10px;padding:16px 18px;z-index:6;display:none;font-size:15px}
-#about.on{display:block}
+#about.on{display:block;max-height:calc(100dvh - 170px);overflow:auto}
 #about h3{margin:0 0 6px;font-family:"IM Fell English",serif;font-weight:400;font-size:24px}
 #about p{margin:0 0 8px;color:var(--dim)}
+@media (max-width:760px),(max-height:500px){
+#hud{gap:2px;padding:4px max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+button{min-height:40px;padding:0 10px;font-size:13px}
+#row,#chap{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#row>*{flex:none;white-space:nowrap}#row .sp,#readout{display:none}
+#tl,#tl input{height:24px}#chap button{min-height:34px;font-size:13px}
+#pad{bottom:138px}#caption h2{font-size:26px}#caption p{font-size:13px;max-width:44ch}#caption .when{font-size:15px}
+#about{inset:8px 8px auto auto;max-height:calc(100dvh - 16px);overflow:auto}
+.card h1{font-size:32px}.card .sub{font-size:17px;margin-bottom:8px}.card p{font-size:14px;margin-bottom:12px}}
+@media (max-height:500px){body[data-view=fly] #tl{display:none}#pad{bottom:96px;width:100px;height:100px}#pad i{left:28px;top:28px}}
 @media (prefers-reduced-motion:reduce){#intro,#caption,#hud{transition:none}}
 </style>
 </head>
@@ -65,16 +81,20 @@ button[aria-pressed=true]{background:var(--blue);border-color:#6f93cc}
     <button id="go" type="button">Begin the journey</button>
   </div>
 </div>
+<div id="pad" aria-hidden="true"><i></i></div>
+<div id="flyhelp">Drag to look · <b>W A S D</b> to move · <b>E Q</b> up and down · <b>Shift</b> faster</div>
 <div id="hud">
   <div id="chap" class="scroll"></div>
   <div id="tl"><input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Journey position"></div>
   <div id="row">
     <button id="play" type="button" aria-label="Pause">Pause</button>
     <button id="spd" type="button" aria-label="Playback speed">1×</button>
-    <button data-cam="cine" type="button" aria-pressed="true">Cinematic</button>
+    <button data-cam="cine" type="button" aria-pressed="true">Film</button>
     <button data-cam="cab" type="button" aria-pressed="false">Footplate</button>
-    <button data-cam="free" type="button" aria-pressed="false">Free look</button>
+    <button data-cam="free" type="button" aria-pressed="false">Follow train</button>
+    <button data-cam="fly" type="button" aria-pressed="false">Fly</button>
     <button id="snd" type="button" aria-pressed="true">Sound on</button>
+    <button id="qual" type="button">Picture: Auto</button>
     <span class="sp"></span>
     <span id="readout"></span>
     <button id="info" type="button" aria-expanded="false">About</button>
@@ -82,10 +102,11 @@ button[aria-pressed=true]{background:var(--blue);border-color:#6f93cc}
 </div>
 <div id="about" role="dialog" aria-label="About this reconstruction">
   <h3>About this reconstruction</h3>
-  <p>The ground is real elevation data for the Water of Leith valley and west Edinburgh. The railway, stations, tunnel, river, Union Canal, mills, field boundaries, woods and building footprints are traced from the Ordnance Survey 25-inch maps of the 1890s–1900s held by the National Library of Scotland. Building heights, colours and roofs are invented, and a few map features may be misread.</p>
+  <p>The ground is real elevation data for the Water of Leith valley and west Edinburgh. The railway, stations, tunnel, river, Union Canal, mills, field boundaries, woods and building footprints are traced from the Ordnance Survey 25-inch maps of the 1890s–1900s held by the National Library of Scotland. The villages and the railway are modelled closely, some from photographs of the time; the rest of Edinburgh is a simpler backdrop. Many heights, colours and roofs are interpretation, and a few map features may be misread.</p>
   <p>The Balerno branch opened in 1874 to serve the paper, snuff and grain mills along the river. It closed to passengers in 1943 and to goods in 1967. Princes Street station closed in 1965; its hotel survives as the Caledonian.</p>
-  <p>The train is a Caledonian 0-4-4 tank engine in the company's blue, with short four-wheeled carriages in purple-brown and white, the kind built for the branch's tight curves. Speeds are compressed slightly so the trip runs about nine minutes.</p>
-  <p>Free look: drag to orbit, scroll or pinch to zoom. Keys: space plays or pauses, arrows step through chapters.</p>
+  <p>The train is a Caledonian 0-4-4 tank engine in the company's blue, with short four-wheeled carriages in purple-brown and white, the kind built for the branch's tight curves. The film cuts from place to place and runs a little over seven minutes; the other views follow one continuous journey.</p>
+  <p>Film plays the fly-over. Footplate rides on the engine. Follow train circles it: drag to orbit, scroll or pinch to zoom. Fly goes anywhere: drag to look, W A S D or the arrow keys to move, E and Q for up and down, Shift to go faster; on a touch screen, use the thumb pad. Tap a place name to go there. Space plays or pauses, and in the other views the arrow keys step through the places.</p>
+  <p>Map images reproduced with the permission of the National Library of Scotland (maps.nls.uk), used here for tracing. Terrain: Mapzen / AWS Terrain Tiles. Heights of surviving houses: LiDAR for Scotland Phase 5, Open Government Licence v3, Crown copyright Scottish Government, SEPA and Fugro (2021). Some outlines © OpenStreetMap contributors. Stone, slate, ground and sky photographs: Poly Haven (CC0). Trees: EZ-Tree. Drawn with three.js.</p>
   <button id="aboutx" type="button">Close</button>
 </div>
 <script type="importmap">

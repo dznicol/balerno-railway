@@ -3,41 +3,53 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { patchShaders, makeSky, Sunlight, Film, SUN, SUN0, skyTurn, ATMO } from './film.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Tourer } from './roads.js';
-import { initHeights, getH, carveMouths, Terrain, makeWater, Trees, makeBuildings, readBin, SURF, makeHills } from './world.js';
+import { W, initHeights, getH, carveMouths, Terrain, makeWater, Trees, makeBuildings, readBin, SURF, makeHills } from './world.js';
 import { Path, buildRailway } from './rail.js';
 import { buildTank, buildCoach, buildWagon, buildExpress, buildTender, parkWagons, Train, Smoke } from './trains.js';
 import { Sound } from './audio.js';
 import { makeTags } from './landmarks.js';
+import { Live, Fly, Quality } from './live.js';
 
 {
 const $ = (id) => document.getElementById(id);
 const status = $('status'), barI = document.querySelector('#bar i');
 let received = 0;
-const TOTAL_GUESS = 31e6;
+const LIGHT = !!window.LIGHT, SMALL = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;   // LIGHT: the packed copy made by tools/web.py
+const TOTAL_GUESS = LIGHT ? (SMALL ? 17e6 : 23.6e6) : 33e6;
 const tick = () => { barI.style.width = Math.min(98, received / TOTAL_GUESS * 100) + '%'; status.textContent = `Loading the valley… ${(received / 1e6).toFixed(1)} MB`; };
 async function fetchBytes(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
   const rd = r.body.getReader(), chunks = []; let n = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); n += value.length; received += value.length; tick(); }
   const out = new Uint8Array(n); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; }
+  if (out[0] === 31 && out[1] === 139) return new Uint8Array(await new Response(new Blob([out]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   return out;
 }
 const asJSON = (b) => JSON.parse(new TextDecoder().decode(b));
-async function asImage(b, type) { return await createImageBitmap(new Blob([b], { type }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }
+async function asImage(b, type) { const o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }; return await createImageBitmap(new Blob([b], { type }), LIGHT && SMALL ? { ...o, resizeWidth: 2304, resizeHeight: 1792, resizeQuality: 'high' } : o); }
+// the packed files: see tools/web.py
+function unpackHeights(b) {
+  const [w, h] = new Uint32Array(b.slice(0, 8).buffer), n = w * h, v = new Uint16Array(n);
+  for (let j = 0, i = 0; j < h; j++) for (let x = 0; x < w; x++, i++) { const z = b[8 + i] * 256 + b[8 + n + i], d = (z >> 1) ^ -(z & 1); v[i] = d + (x ? v[i - 1] : 0) + (x && j ? v[i - w] - v[i - w - 1] : 0); }
+  return { width: w, height: h, v };
+}
+function unpackTrees(b) {
+  const n = new Uint32Array(b.slice(4, 8).buffer)[0], lo = new Float32Array(b.slice(8, 16).buffer), out = new Float32Array(n * 4), q = (k, i) => b[16 + k * n + i];
+  for (let i = 0; i < n; i++) { for (const a of [0, 1]) out[i * 4 + a] = lo[a] + (q(a * 3, i) * 256 + q(a * 3 + 1, i) * 65536 + q(a * 3 + 2, i)) / 8; out[i * 4 + 2] = q(6, i) / 10; out[i * 4 + 3] = q(7, i); } return out;
+}
 
 const Q = new URLSearchParams(location.search), RENDER = Q.has('render');
 async function boot() {
-  const [hB, aB, pB, sB, tB, bB, fB, lB] = await Promise.all(['data/height.png', 'data/albedo.jpg', 'data/splat.png', 'data/scene.json', 'data/trees.bin', 'data/buildings.bin', 'data/far.json', 'data/hills.bin'].map(fetchBytes));
-  status.textContent = 'Building the world…'; barI.style.width = '99%';
-  await new Promise(r => setTimeout(r, 30));
+  const [hB, aB, pB, sB, tB, bB, fB, lB] = await Promise.all([LIGHT ? 'data/height.bin' : 'data/height.png', LIGHT ? 'data/albedo.webp' : 'data/albedo.jpg', LIGHT ? 'data/splat.webp' : 'data/splat.png', 'data/scene.json', 'data/trees.bin', 'data/buildings.bin', 'data/far.json', 'data/hills.bin'].map(fetchBytes));
   const TL = new THREE.TextureLoader(), means = await (await fetch('assets/tex/means.json')).json(), kinds = await (await fetch('assets/trees/trees.json')).json();
-  const T = async (u, srgb) => { const t = await TL.loadAsync(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
-  await Promise.all(Object.keys(means).map(async k => { const [c, n] = await Promise.all([T(`assets/tex/${k}_c.jpg`), T(`assets/tex/${k}_n.jpg`)]); SURF[k] = { c, n, mean: { value: 0 } }; SURF[k].mean = new THREE.Vector3(...means[k]); }));
-  await Promise.all(Object.keys(kinds).map(async k => { const [c, n] = await Promise.all([T(`assets/trees/${k}_c.webp`), T(`assets/trees/${k}_n.webp`)]); c.wrapS = c.wrapT = n.wrapS = n.wrapT = THREE.ClampToEdgeWrapping; Object.assign(kinds[k], { c, n }); }));
-  const hdr = await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync('assets/sky.hdr'); await document.fonts.ready;
-  const D = asJSON(sB), himg = await asImage(hB, 'image/png'), aimg = await asImage(aB, 'image/jpeg'), pimg = await asImage(pB, 'image/png');
+  const T = async (u, srgb) => { const blob = URL.createObjectURL(new Blob([await fetchBytes(u)], { type: u.endsWith('.webp') ? 'image/webp' : 'image/jpeg' })), t = await TL.loadAsync(blob); URL.revokeObjectURL(blob); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+  await Promise.all(Object.keys(means).map(async k => { const [c, n] = await Promise.all([T(`assets/tex/${k}_c.${LIGHT ? 'webp' : 'jpg'}`), T(`assets/tex/${k}_n.${LIGHT ? 'webp' : 'jpg'}`)]); SURF[k] = { c, n, mean: { value: 0 } }; SURF[k].mean = new THREE.Vector3(...means[k]); }));
+  await Promise.all(Object.keys(kinds).map(async k => { const [c, n] = await Promise.all([T(`assets/${LIGHT && SMALL ? 'small' : 'trees'}/${k}_c.webp`), T(`assets/${LIGHT && SMALL ? 'small' : 'trees'}/${k}_n.webp`)]); c.wrapS = c.wrapT = n.wrapS = n.wrapT = THREE.ClampToEdgeWrapping; Object.assign(kinds[k], { c, n }); }));
+  let hdr; if (LIGHT) { hdr = await T('assets/sky.webp'); hdr.generateMipmaps = false; hdr.userData = { packed: true }; } else hdr = await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync('assets/sky.hdr'); await document.fonts.ready;
+  status.textContent = 'Building the world…'; barI.style.width = '99%'; await new Promise(r => setTimeout(r, 30));
+  const D = asJSON(sB), himg = LIGHT ? unpackHeights(hB) : await asImage(hB, 'image/png'), aimg = await asImage(aB, LIGHT ? 'image/webp' : 'image/jpeg'), pimg = await asImage(pB, LIGHT ? 'image/webp' : 'image/png');
   initHeights(himg, D);
-  start(D, aimg, pimg, new Float32Array(tB.slice().buffer), readBin(bB), asJSON(fB), kinds, hdr, lB.slice().buffer);
+  start(D, aimg, pimg, LIGHT ? unpackTrees(tB) : new Float32Array(tB.slice().buffer), readBin(bB), asJSON(fB), kinds, hdr, lB.slice().buffer);
 }
 
 function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
@@ -105,7 +117,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   for (let s = 0; s < N; s++) {
     let v = s < J ? 18 : 23;
     for (const n of ['Currie', 'Juniper Green', 'Colinton']) v = zone(s, ST[n].s, 170, 11, v);
-    for (const n of ['Slateford', 'Merchiston', 'Dalry Road']) v = zone(s, ST[n].s, 160, 15, v);
+    for (const c of [ST['Slateford'].s, ST['Merchiston'].s, 11232]) v = zone(s, c, 160, 15, v);   // and for the junctions at Dalry
     v = zone(s, (TUN[0] + TUN[1]) / 2, 170, 13, v);
     v = zone(s, J, 120, 12, v);
     if (s > sStop) v = 0;
@@ -225,7 +237,7 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   rail.caley.t0 = tArrive + 4;
   // the one motor car: it meets the camera among the villas of Juniper Green
   const tourer = new Tourer(scene, rail.roads.lanes.lanark); { const q = shots.find(v => v.cap && v.cap[1] === 'Villas and front gardens'), l = rail.roads.lanes.lanark, [cx, cz] = mw(3914, 4257.5); let b = 1e9, sc = 0; l.p.forEach((v, i) => { const d = Math.hypot(v[0] - cx, v[2] - cz); if (d < b) { b = d; sc = i * 4; } }); tourer.plan(q.sim0, sc + 92, 4.6, -1); }
-  const trees = new Trees(scene, new Float32Array(kept), kinds, [], SUN);
+  const trees = new Trees(scene, new Float32Array(kept), kinds, [], SUN, null, RENDER || Q.has('all') ? 0 : 800);
 
   const captions = shots.filter(q => q.cap).map(q => ({ t0: q.t0 + (q.t0 ? 0.7 : 7.9), len: Math.min(11, q.d - (q.t0 ? 1.6 : 8.8)), when: q.cap[0], title: q.cap[1], text: q.cap[2], right: !!q.cap[3] }));
   const chapters = shots.filter(s => s.name).map(s => ({ name: s.name, t: s.t0 }));
@@ -233,24 +245,31 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   // ---- UI
   const hud = $('hud'), cap = $('caption'), scrub = $('scrub'), chapEl = $('chap'), readout = $('readout');
   chapEl.innerHTML = chapters.map((c, i) => `<button type="button" data-i="${i}">${c.name}</button>`).join('');
-  const st = { t: 0, playing: false, speed: 1, cam: 'cine', sound: true };
+  const st = { t: 0, sim: -5, playing: false, speed: 1, cam: 'cine', sound: true };
   const restore = (d) => { if (d && typeof d.t === 'number') Object.assign(st, d); };
   if (window.claude?.hot?.ready) window.claude.hot.ready(restore); else restore(window.claude?.hot?.data);
   window.claude?.hot?.snapshot?.(() => ({ t: st.t, speed: st.speed, cam: st.cam, sound: st.sound, playing: st.playing }));
-  const setCam = (m) => { st.cam = m; document.querySelectorAll('[data-cam]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cam === m))); controls.enabled = m === 'free'; if (m === 'free') { controls.target.copy(focusNow); } };
+  // the film cuts about in time; the other three views ride along with one continuous journey (st.sim)
+  const SIM0 = -5, SIM1 = tArrive + 45, flier = new Fly(camera, canvas, $('pad'), getH, [W.sizeX / 2 - 300, W.sizeZ / 2 - 300]); let flyTo = false;
+  const setCam = (m) => {
+    if (m !== st.cam) { if (st.cam === 'cine') st.sim = Math.max(SIM0, Math.min(SIM1, simOf(st.t))); else if (m === 'cine') { const k = Math.max(0, shots.findLastIndex(q => q.sim0 <= st.sim)); st.t = Math.min(shots[k].t1 - 0.1, shots[k].t0 + st.sim - shots[k].sim0); lastShot = -1; } }
+    st.cam = m; document.querySelectorAll('[data-cam]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cam === m))); document.body.dataset.view = m; controls.enabled = m === 'free'; flier.on = m === 'fly';
+    if (m === 'free') { first = true; const d = V(P(stateAt(st.sim)[0] - 6), 2); controls.target.copy(d); if (camera.position.distanceTo(d) > 260) camera.position.copy(d).add(new THREE.Vector3(45, 28, 45)); } if (m === 'fly') { if (camera.position.y - getH(camera.position.x, camera.position.z) < 12) camera.position.y += 12; flier.start(); }
+  };
   const syncButtons = () => { $('play').textContent = st.playing ? 'Pause' : 'Play'; $('play').setAttribute('aria-label', st.playing ? 'Pause' : 'Play'); $('spd').textContent = st.speed + '×'; $('snd').textContent = st.sound ? 'Sound on' : 'Sound off'; $('snd').setAttribute('aria-pressed', String(st.sound)); };
   $('play').onclick = () => { st.playing = !st.playing; syncButtons(); };
   $('spd').onclick = () => { st.speed = st.speed === 1 ? 2 : st.speed === 2 ? 4 : st.speed === 4 ? 0.5 : 1; syncButtons(); };
   $('snd').onclick = () => { st.sound = !st.sound; sound.start(); sound.setOn(st.sound); syncButtons(); };
   document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => setCam(b.dataset.cam));
-  const jump = (tt) => { st.t = Math.max(0, Math.min(END, tt)); smoke.clear(); lastChuff = null; trees.update(camera, true); };
+  const jump = (tt) => { st.t = Math.max(0, Math.min(END, tt)); st.sim = Math.max(SIM0, Math.min(SIM1, simOf(st.t))); flyTo = st.cam === 'fly'; smoke.clear(); lastChuff = null; trees.update(camera, true); };
   chapEl.onclick = (e) => { const b = e.target.closest('button'); if (b) jump(chapters[+b.dataset.i].t); };
-  scrub.oninput = () => jump(scrub.value / 1000 * END);
+  scrub.oninput = () => { if (st.cam === 'cine') return jump(scrub.value / 1000 * END); st.sim = SIM0 + scrub.value / 1000 * (SIM1 - SIM0); smoke.clear(); lastChuff = null; };
   $('info').onclick = () => { const a = $('about'); const on = !a.classList.contains('on'); a.classList.toggle('on', on); $('info').setAttribute('aria-expanded', String(on)); };
   $('aboutx').onclick = () => { $('about').classList.remove('on'); $('info').setAttribute('aria-expanded', 'false'); };
   addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
     if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+    if (st.cam === 'fly' && e.key.startsWith('Arrow')) return;
     const ci = chapters.findLastIndex(c => c.t <= st.t + 0.5);
     if (e.key === 'ArrowRight') jump(chapters[Math.min(chapters.length - 1, ci + 1)].t);
     if (e.key === 'ArrowLeft') jump(chapters[Math.max(0, st.t - chapters[Math.max(0, ci)].t > 4 ? ci : ci - 1)].t);
@@ -280,14 +299,23 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
   let inside = 0, subK = 0, shot0 = 0; const EXPO = 0.92;
 
   const SUB = +(Q.get('sub') || 4);
-  function frame() { const d = Math.min(0.05, clock.getDelta()); film.frame(1, () => step(d), EXPO * (dawn ? 1.16 : 1) * (1 + inside * 1.6), st.t); requestAnimationFrame(frame); }
+  let held = false; const draw = (d) => film.frame(1, () => step(d), EXPO * (dawn ? 1.16 : 1) * (1 + inside * 1.6), st.t);
+  function frame() { if (held) return; const d = clock.getDelta(); quality?.saw(d * 1000); draw(Math.min(0.1, d)); requestAnimationFrame(frame); }
+  // tools/perf.js: stop the loop, then time frames with the GPU made to finish each one
+  const perf = {
+    hold: () => { held = true; $('intro').classList.add('gone'); hud.classList.add('on'); st.playing = true; return chapters; },
+    cpu: (t) => { const gl = renderer.getContext(), px = new Uint8Array(4), end = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); let a = 0, b = 0, c = 0; jump(t + 2); st.playing = true; draw(0.03); end(); for (let i = 0; i < 20; i++) { const q = performance.now(); step(1 / 30); const r = performance.now(); draw(0); const u = performance.now(); end(); a += r - q; b += u - r; c += performance.now() - u; } return { step: a / 20, submit: b / 20, gpuWait: c / 20 }; },
+    at: (t, n) => { const gl = renderer.getContext(), px = new Uint8Array(4), one = () => { const a = performance.now(); draw(1 / 30); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - a; };
+      st.playing = true; jump(t + 2); for (let i = 0; i < 12; i++) one(); renderer.info.autoReset = false; renderer.info.reset(); const L = []; for (let i = 0; i < n; i++) L.push(one()); const r = renderer.info.render; renderer.info.autoReset = true;
+      return { ms: L.reduce((a, b) => a + b) / n, worst: Math.max(...L), calls: Math.round(r.calls / n), tris: r.triangles / n, w: film.w, h: film.h }; },
+  };
   function step(rdt, tSet) {
-    const dt = tSet !== undefined ? tSet - st.t : (st.playing ? rdt * st.speed : 0);
-    st.t = Math.min(END, st.t + dt);
+    const dt = tSet !== undefined ? tSet - st.t : (st.playing ? rdt * st.speed : 0), cine = st.cam === 'cine';
+    if (cine) st.t = Math.min(END, st.t + dt); else if ((st.sim += dt) > SIM1) { st.sim = SIM0; smoke.clear(); lastChuff = null; }
     if (RENDER) sound.tAt = st.t;
-    if (st.t >= END) st.playing = false, syncButtons();
+    if (cine && st.t >= END) st.playing = false, syncButtons();
     let sh = shotAt(st.t); if (subK > 0) sh = Math.min(sh, shot0); else shot0 = sh;      // never let a cut fall inside one exposure
-    const simT = simOf(st.t, sh), [s, v] = stateAt(simT); if (sh !== lastShot) { lastShot = sh; preroll(simT); }
+    const simT = cine ? simOf(st.t, sh) : st.sim, [s, v] = stateAt(simT); if (sh !== lastShot) { lastShot = sh; preroll(simT); }
     cur.s = s; cur.v = v;
     train.place(s, s);
     scene.updateMatrixWorld();
@@ -319,12 +347,17 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
       camera.position.set(1.0, 3.45, 0.55).applyMatrix4(loco.root.matrixWorld);
       tmp.set(0.75 + Math.sin(st.t * 1.7) * 0.03, 2.4, 40).applyMatrix4(loco.root.matrixWorld);
       camera.lookAt(tmp); camera.fov = 62; camera.updateProjectionMatrix();
+    } else if (st.cam === 'fly') {
+      if (flyTo) { flyTo = false; camera.position.copy(p); camera.lookAt(q); flier.start(); }
+      flier.update(rdt); camera.fov = 52; camera.updateProjectionMatrix(); const d = camera.getWorldDirection(tmp), h = camera.position.y - getH(camera.position.x, camera.position.z);
+      focusNow.copy(camera.position).addScaledVector(d, Math.max(22, Math.min(300, h / Math.max(0.12, -d.y)))); focusNow.y = Math.max(getH(focusNow.x, focusNow.z), Math.min(focusNow.y, camera.position.y));
     } else {
       const lp = V(P(s - 6), 2);
       if (!first) { const d = lp.clone().sub(controls.target); camera.position.add(d); controls.target.copy(lp); }
       controls.update(); camera.fov = 50; camera.updateProjectionMatrix();
       const g = getH(camera.position.x, camera.position.z) + 1.5; if (camera.position.y < g) camera.position.y = g;
     }
+    if (st.cam === 'cab') focusNow.copy(V(P(s + 40), 2)); else if (st.cam === 'free') focusNow.copy(controls.target);
     prevT = st.t; first = false;
 
     // lighting follows the view; tunnel darkness
@@ -384,30 +417,39 @@ function start(D, aimg, pimg, treesL, bld, far, kinds, hdr, hills) {
 
     // captions & HUD
     let ci = -1; captions.forEach((c, i) => { if (st.t >= c.t0) ci = i; });
-    const showCap = ci >= 0 && st.t - captions[ci].t0 < captions[ci].len && st.cam !== 'free';
+    const showCap = ci >= 0 && st.t - captions[ci].t0 < captions[ci].len && cine;
     if (ci !== capIdx) { capIdx = ci; if (ci >= 0) { const c = captions[ci]; cap.querySelector('.when').textContent = c.when; cap.querySelector('h2').textContent = c.title; cap.querySelector('p').textContent = c.text; } }
     cap.classList.toggle('on', showCap);
-    if (document.activeElement !== scrub) scrub.value = Math.round(st.t / END * 1000);
-    const chi = chapters.findLastIndex(c => c.t <= st.t + 0.5);
+    if (document.activeElement !== scrub) scrub.value = Math.round((cine ? st.t / END : (st.sim - SIM0) / (SIM1 - SIM0)) * 1000);
+    const chi = cine ? chapters.findLastIndex(c => c.t <= st.t + 0.5) : -1;
     chapEl.querySelectorAll('button').forEach((b, i) => b.classList.toggle('cur', i === chi));
     const miles = Math.max(0, (s - sStart) / 1609.34);
     readout.textContent = `${Math.round(v * 2.237)} mph · ${miles.toFixed(1)} miles from Balerno`;
 
     rail.roads.traffic.update(simT); tourer.update(simT); rail.caley.update(simT); rail.walk(simT);
-    tags.forEach((g, i) => { const on = tagShot[i] === sh && st.cam === 'cine', a = st.t - A.t0 - (A.tagAt || 1.4), e = A.t1 - st.t - 0.5; g.material.opacity = on ? Math.max(0, Math.min(1, a / 0.8, e / 0.6)) : 0; g.visible = g.material.opacity > 0; });
+    if (st.cam === 'fly') tags.forEach((g, i) => { const d = g.position.distanceTo(camera.position); g.material.opacity = tagOnce[i] ? Math.max(0, Math.min(1, (d - 25) / 25, (650 - d) / 150)) : 0; g.visible = g.material.opacity > 0; });
+    else tags.forEach((g, i) => { const on = tagShot[i] === sh && st.cam === 'cine', a = st.t - A.t0 - (A.tagAt || 1.4), e = A.t1 - st.t - 0.5; g.material.opacity = on ? Math.max(0, Math.min(1, a / 0.8, e / 0.6)) : 0; g.visible = g.material.opacity > 0; });
 
     terrain.update(camera, RENDER ? 9999 : 6);
+    if (live) live.update(camera, film.h);
     water.update(dt);
     if (RENDER && ci >= 0 && false) { const a = st.t - captions[ci].t0; cap.style.opacity = showCap ? Math.min(1, a / 0.9, (13 - a) / 0.9) : 0; }
   }
 
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); film.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+  const named = new Set(), tagOnce = tagList.map(t => !named.has(t[3]) && !!named.add(t[3]));   // each place named once
+  const moving = [...train.v.map(x => x.root), ...express.v.map(x => x.root), ...rail.caley.cars, ...tags, tourer.G].filter(Boolean);
+  const live = RENDER || Q.has('all') ? null : new Live(scene, sun, terrain, moving);
+  const small = SMALL, quality = live && new Quality({ renderer, film, sun, live, small }, Q.get('q') || 'Auto');
+  const qb = $('qual'), qt = () => { qb.textContent = 'Picture: ' + (quality?.pick || 'Full'); }; qt(); qb.onclick = () => { const L = ['Auto', 'High', 'Medium', 'Low']; quality?.choose(L[(L.indexOf(quality.pick) + 1) % 4]); qt(); };
+  // the buttons fade while the film is playing and nobody is touching anything
+  let quiet = 0; const wake = () => { hud.classList.remove('quiet'); clearTimeout(quiet); quiet = setTimeout(() => { if (st.playing && st.cam === 'cine' && !hud.contains(document.activeElement?.matches(':focus-visible') ? document.activeElement : null)) hud.classList.add('quiet'); }, 3500); }; if (!RENDER) for (const n of ['pointermove', 'pointerdown', 'keydown']) addEventListener(n, wake, { passive: true });
   // warm up: build nearby terrain before the reveal
   const s0 = stateAt(simOf(st.t)); cur.s = s0[0];
   const [p0, q0] = shots[0].fn(0); camera.position.copy(p0); camera.lookAt(q0);
   terrain.update(camera, 9999);
   syncButtons(); setCam(st.cam);
-  window.__balerno = { rail, tourer, path, V3: THREE.Vector3, film, sun, terrain, D, ENDS, timeAt, st, END, chapters, shots, jump, camera, renderer, cur, scene };
+  window.__balerno = { perf, quality, flier, setCam, look: (a, b) => { setCam('fly'); camera.position.copy(a); camera.lookAt(b); flier.start(); terrain.update(camera, 9999); draw(1e-3); draw(1e-3); }, live, moving, rail, tourer, path, V3: THREE.Vector3, film, sun, terrain, D, ENDS, timeAt, st, END, chapters, shots, jump, camera, renderer, cur, scene };
   status.textContent = 'Ready.'; barI.style.width = '100%';
   const go = $('go'); go.style.display = 'block'; go.focus();
   const begin = () => { $('intro').classList.add('gone'); hud.classList.add('on'); sound.start(); sound.setOn(st.sound); st.playing = true; syncButtons(); };

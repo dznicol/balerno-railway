@@ -18,3 +18,5 @@ pipeline/nls/z18/
 film/
 __pycache__/
 pipeline/lidar/
+# the packed copy for a web host (made by tools/web.py)
+web/

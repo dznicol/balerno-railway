@@ -57,7 +57,7 @@ export function makeSky(hdr) {
     vertexShader: 'varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 100.0, 1.0); gl_Position = p; }',
     fragmentShader: `uniform sampler2D t; uniform float uRot, uK; uniform vec3 uHaze, uSunD; varying vec3 d;
       void main() { vec3 v = normalize(d); vec2 u = vec2((atan(v.z, v.x) + uRot) * 0.15915494 + 0.5, asin(clamp(max(v.y, 0.004), -1.0, 1.0)) * 0.31830989 + 0.5);
-        vec3 c = min(texture2D(t, u).rgb, vec3(7.0)) * uK; float s = max(dot(v, uSunD), 0.0); vec3 h = mix(uHaze, uHaze*vec3(1.55,1.34,1.08), pow(s, 5.0));
+        ${hdr.userData?.packed ? 'vec3 e = texture2D(t, vec2(u.x, 1.0 - (1.0 - u.y)*2048.0/1032.0)).rgb; vec3 c = e*e*7.0*uK;' : 'vec3 c = min(texture2D(t, u).rgb, vec3(7.0)) * uK;'} float s = max(dot(v, uSunD), 0.0); vec3 h = mix(uHaze, uHaze*vec3(1.55,1.34,1.08), pow(s, 5.0));
         c = mix(c, h, smoothstep(0.16, 0.0, v.y) * 0.8); gl_FragColor = vec4(c, 1.0); }` });
   const s = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); s.frustumCulled = false; s.renderOrder = -10; return s;
 }
